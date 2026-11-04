@@ -1,19 +1,21 @@
 <!-- 注册 -->
 <template>
-  <div class="auth-wrap">
-    <div class="auth-card">
+  <div class="auth-wrap"><!-- 布局 -->
+    <div class="auth-card"><!-- 卡片外观 -->
       <h1>创建账号</h1>
       <el-form label-position="top" @submit.prevent="onSubmit">
         <el-form-item lable="昵称">
+          <!-- 双向绑定 -->
           <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="50"/>
         </el-form-item>
         <el-form-item lable="邮箱">
           <el-input v-model="form.email" placeholder="请输入邮箱" />
         </el-form-item>
         <el-form-item lable="密码">
+          <!-- 输入内容为原点，显示“眼睛”图标，按回车直接提交 -->
           <el-input 
             v-model="form.password" 
-            type="password"
+            type="password"  
             show-password
             placeholder="至少8位"
             @keyup.enter="onSubmit"
@@ -38,19 +40,24 @@ import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
+// 创建响应式对象
 const form = reactive({email: '',password: '',nickname: ''})
 const submitting = ref(false)
 
 async function onSubmit(){
   if(submitting.value) return
+  // 上锁
   submitting.value = true
   try {
     await auth.register(form)
+    // 弹出绿色成功提示
     ElMessage.success('注册成功')
+    // 跳转首页（replace不会留下历史记录，后退回不到注册页，push会留下历史记录）
     router.replace('/')
   } catch{
     // 拦截器已经弹过错误提示，这里不用重复处理
   } finally {
+    // 解锁
     submitting.value = false
   }
 }
@@ -60,6 +67,7 @@ async function onSubmit(){
 <style scoped>
 .auth-wrap{
   min-height: 100vh;
+  /* 居中 */
   display:grid;
   place-items: center;
   background: #f5f6f8;

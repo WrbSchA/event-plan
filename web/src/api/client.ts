@@ -18,8 +18,11 @@ client.interceptors.response.use(
     const isMeProbe = url.includes('/auth/me')
     const onAuthPage = ['/login', '/register'].includes(window.location.pathname)
 
-    // ① 探测登录态的 401 是正常流程（本来就没登录），静默交给路由守卫
-    if (status === 401 && isMeProbe) {
+    // ① /auth/me 是守卫内部发起的「探测登录态」请求，用户没主动点任何东西
+    //    所以它失败一律静默：401 是"没登录"的正常结果，
+    //    连不上则由页面自己的错误态负责提示，绝不在这里弹 toast
+    //    （否则一次刷新会先弹"探测失败"再弹"页面加载失败"，出现两条重复红框）
+    if (isMeProbe) {
       return Promise.reject(err)
     }
     // ② 未登录却访问业务页：直接回登录页，不弹提示（弹了也没意义）
@@ -28,7 +31,11 @@ client.interceptors.response.use(
       return Promise.reject(err)
     }
     // ③ 其余全部要提示——包括登录页上的 401「邮箱或密码不对」
-    ElMessage.error(err.response?.data?.message ?? '网络异常，请重试')
+    // 区分"服务器说不行"和"根本没连上"，调试时这句话能省很多时间
+    const message = err.response
+      ? (err.response.data?.message ?? '请求失败，请重试')
+      : '连不上服务器，请确认后端已经启动'
+    ElMessage.error(message)
     return Promise.reject(err)
   }
 )

@@ -1,14 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-// import LoginView from '@/views/LoginView.vue'
-// import RegisterView from '@/views/RegisterView.vue'
-// import AppLayout from '@/layouts/Applayout.vue'
-// import HomeView from '@/views/HomeView.vue'
 // 懒加载
 const LoginView = () => import('@/views/LoginView.vue')
 const RegisterView = () => import('@/views/RegisterView.vue')
 const AppLayout = () => import('@/layouts/AppLayout.vue')
 const HomeView = () => import('@/views/HomeView.vue')
+// 懒加载：只有访问 /events 时才去下载这个页面的代码
+const EventsView = () => import('@/views/EventsView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -19,7 +17,10 @@ const router = createRouter({
       path: '/',
       component: AppLayout,
       meta: { requiresAuth: true },
-      children: [{ path: '', name: 'home', component: HomeView }]
+      children: [
+        { path: '', name: 'home', component: HomeView },
+        { path: 'events', name: 'events', component: EventsView }
+      ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
@@ -31,6 +32,9 @@ router.beforeEach(async (to) => {
   await auth.bootstrap() // 想问清楚我是谁，再判断
   // 未登录用户访问首页
   if (to.meta.requiresAuth && !auth.user) {
+    // 后端连不上时，别把人踢去登录页——他自己也登不进来
+    // 放行，让页面显示自己的错误态（"加载失败了 + 重试"），信息更准确
+    if (auth.unreachable) return true
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   // 已登录用户访问登录页或注册页

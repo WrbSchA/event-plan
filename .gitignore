@@ -3,4 +3,7 @@ dist/
 .env
 *.log
 .DS_Store
-# git不追踪不提交这些文件
+
+# 本地联调用的临时文件，不能进仓库
+cookie.txt
+body.json
