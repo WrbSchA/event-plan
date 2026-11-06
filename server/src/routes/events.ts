@@ -13,7 +13,35 @@ const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(50).default(10)
 })
+// 创建事件的请求体校验
+const createEventSchema = z.object({
+  // .trim() 先去掉首尾空格再校验长度
+  // 否则 "   " 这种全空格的标题能通过 min(1)，存进库里是一条空标题
+  title: z.string().trim().min(1, '标题不能为空').max(200, '标题最长 200 个字'),
 
+  // 可选字段：可以不传（optional），也可以显式传 null（nullable）
+  content: z.string().max(5000, '正文最长 5000 个字').optional().nullable(),
+  category: z.string().max(50, '分类最长 50 个字').optional().nullable(),
+
+  // ★ 关键：前端传来的是 ISO 字符串，这里 coerce 成真正的 Date
+  //   如果手写成 z.date()，会一直校验失败——因为 JSON 里没有 Date 类型
+  happenedAt: z.coerce.date(),
+
+  // 不传就用 3，避免 service 里再写 ?? 3
+  importance: z.number().int().min(1, '重要度最低 1').max(5, '重要度最高 5').default(3),
+
+  // 数组也要限制长度：接口是公开边界，不能假设调用方讲道理
+  tagIds: z.array(z.number().int().positive()).max(10, '最多选择 10 个标签').default([]),
+})
+
+// 刻意写成两行：校验一行、调 service 一行
+// 如果这段代码超过 5 行，说明业务逻辑漏进路由层了
+router.post('/', requireAuth, async (req, res) => {
+  const input = createEventSchema.parse(req.body)
+  const event = await eventService.createEvent(req.userId!, input)
+  // 201 Created：明确告诉客户端"新资源已创建"
+  res.status(201).json({ event })
+})
 router.get('/', requireAuth, async (req, res) => {
   // 校验query参数
   const query = listQuerySchema.parse(req.query)

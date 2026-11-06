@@ -4,6 +4,10 @@
       <h2 class="title">事件</h2>
       <!-- 计数只在「加载完且没出错」时显示，否则会出现 0 条的错误暗示 -->
       <span v-if="!loading && !error" class="count">共 {{ total }} 条</span>
+      <!-- margin-left: auto 把它推到最右，和标题分开 -->
+      <el-button type="primary" style="margin-left: auto" @click="dialogVisible = true">
+        新建事件
+      </el-button>
     </header>
 
     <!-- ① loading：v-if / v-else-if 链从上往下匹配，只会命中一个分支 -->
@@ -22,7 +26,8 @@
     <!-- ③ empty：请求成功但一条都没有 -->
     <div v-else-if="list.length === 0" class="panel state">
       <p class="state-title">还没有记录</p>
-      <p class="state-tip">新建事件的入口会在明天的切片里补上。</p>
+      <p class="state-tip">记下第一件值得记住的事。</p>
+      <el-button type="primary" @click="dialogVisible = true">新建第一条</el-button>
     </div>
 
     <!-- ④ success：template 不会渲染成真实标签，只是个逻辑包裹 -->
@@ -66,16 +71,21 @@
         />
       </div>
     </template>
+    <!-- v-model 绑开关，@created 监听"建好了" -->
+    <EventFormDialog v-model="dialogVisible" @created="onCreated" />
   </section>
 </template>
 
 <script setup lang="ts">
+// ref:Vue 的响应式引用——值变了界面自动更新,watch:Vue 的监听器——监视某个值，变了就执行回调
 import { ref, watch } from 'vue'
-// useRoute 读当前路由信息（含 query），useRouter 用来跳转 / 改地址
+// useRoute 读当前路由信息（含 query），useRouter 用来跳转 / 改地址,use 前缀 = Vue 组合式函数约定
 import { useRoute, useRouter } from 'vue-router'
 import { listEvents, type EventItem } from '@/api/events'
-
+import EventFormDialog from '@/components/EventFormDialog.vue'
+// 读
 const route = useRoute()
+// 写
 const router = useRouter()
 
 // 四个状态，缺一个就会在某种情况下白屏
@@ -86,8 +96,9 @@ const error = ref<string | null>(null)    // 错误信息，null 表示没出错
 
 const page = ref(1)      // 当前页（从 URL 同步过来，不独立维护）
 const size = ref(10)     // 每页条数
+const dialogVisible=ref(false)
 
-// URL 是唯一真相：参数从 query 读，不在本地另存一份
+// URL 是唯一真相源：参数从 query 读，不在本地另存一份
 function readQuery() {
   // Number(undefined) 是 NaN，Number("abc") 也是 NaN，所以要先判 NaN
   const p = Math.floor(Number(route.query.page))
@@ -99,19 +110,22 @@ function readQuery() {
 
 async function load() {
   loading.value = true
+  // 清空上一次错误
   error.value = null
   try {
+    // 成功路径
     const data = await listEvents({ page: page.value, size: size.value })
     list.value = data.list
     total.value = data.total
-
     // 页码越界（手改 URL、或数据被删少了）：退回第一页
     // 不处理的话用户会看到「共 20 条」却显示「还没有记录」
+    // 这页没数据，但是总共有数据，而且不是第一页就跳转到第一页
     if (data.list.length === 0 && data.total > 0 && page.value > 1) {
       goPage(1)
     }
   } catch (e) {
     // 拦截器已经弹过 toast，这里只负责把页面切到错误态
+    // as 断言成"有 response 属性的对象"，才能访问。
     const err = e as { response?: { data?: { message?: string } } }
     error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
     list.value = []
@@ -127,6 +141,16 @@ function goPage(p: number) {
   // 用 push 的话，用户按后退键要按很多次才能回到上一页
   router.replace({ query: { ...route.query, page: String(p) } })
 }
+// 子组件只告诉我们"建好了"，怎么刷新由我们决定
+function onCreated(){
+  // 新事件按 happenedAt 倒序，一定落在第 1 页
+  // 如果当前停在第 2 页，用户看不到它，会以为没保存成功
+  if (page.value !==1){
+    goPage(1)  // 改 URL → watch 触发 → load()，不用手动再调一次
+  }else{
+    load()   // 已经在第 1 页，直接重拉
+  }  
+}
 
 // 监听 URL，URL 一变就重载。immediate 让首次进入也走这条路径
 // 有它就不要写 onMounted(load)，否则首屏会请求两次
@@ -138,10 +162,12 @@ watch(
   },
   { immediate: true },
 )
-
+// 格式化时间，传入 ISO 字符串，返回 YYYY-MM-DD HH:mm
 function formatDate(iso: string) {
   const d = new Date(iso)
+  // 把数字补成两位，（总长度2，不够在前面补0）
   const pad = (n: number) => String(n).padStart(2, '0')
+  // +1是因为返回0-11月
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 </script>

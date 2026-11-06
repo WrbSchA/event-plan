@@ -6,7 +6,6 @@ export interface EventTag {
   name: string
   color: string   // 形如 "#2563EB"，直接能塞进 style
 }
-
 // 单条事件。字段名必须和后端 EventListItem 一字不差
 export interface EventItem {
   id: number
@@ -15,23 +14,38 @@ export interface EventItem {
   happenedAt: string         // ★ 注意这里是 string 不是 Date
   category: string | null
   importance: number
+  // "中间表"模型
   tags: EventTag[]
 }
-
 // 泛型分页结果：以后计划、标签列表都能复用它
 export interface PageResult<T> {
+  // T是泛型参数，是占位符
   list: T[]
   total: number
   page: number
   size: number
 }
-
+// 定义"查询参数"的类型，描述"调用列表接口时，要传哪些参数"
+// 在 Web 开发里，Query 特指"URL 上的 ? 后面的参数"
 export interface ListEventsQuery {
   page: number
   size: number
 }
-
 // http.get<返回类型>(路径, { params })
 // params 会被 axios 拼成 query string，即 /api/events?page=1&size=10
 export const listEvents = (params: ListEventsQuery) =>
   http.get<PageResult<EventItem>>('/events', { params })
+
+// 请求体：这是"我发出去的"，字段和响应体不完全一样
+// 比如没有 id（服务端生成）、happenedAt 是 string（Date 要序列化）
+export interface CreateEventInput {
+  title: string
+  content?: string | null
+  //ISO 字符串。传 Date 对象 axios 也会序列化，但明确写成 string 能强制调用方先做转换，少一类bug
+  happenedAt: string
+  category?: string | null
+  importance: number
+  tagIds: number[]
+}
+export const createEvent = (body: CreateEventInput) =>
+  http.post<{ event: EventItem }>('/events', body)

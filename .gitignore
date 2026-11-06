@@ -7,3 +7,4 @@ dist/
 # 本地联调用的临时文件，不能进仓库
 cookie.txt
 body.json
+event.json
