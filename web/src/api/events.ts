@@ -49,3 +49,24 @@ export interface CreateEventInput {
 }
 export const createEvent = (body: CreateEventInput) =>
   http.post<{ event: EventItem }>('/events', body)
+
+// 路径参数用模板字符串真的拼进去，不是写 ':id' 占位符
+export const getEvent = (id: number) =>
+  http.get<{ event: EventItem }>(`/events/${id}`)
+// 更新：所有字段可选，因为 PATCH 只改传了的
+// 注意 happenedAt 仍然是 string（ISO），和创建时一致
+export interface UpdateEventInput {
+  title?: string
+  content?: string | null
+  happenedAt?: string
+  category?: string | null
+  importance?: number
+  tagIds?: number[]
+}
+export const updateEvent = (id: number, body: UpdateEventInput) =>
+  // ★ 路径是 /events/${id}（复数）——和后端 app.use('/api/events', ...) 一致
+  //   写成 /event/ 会 404，axios 抛错，界面只显示"请求失败，请重试"
+  http.patch<{ event: EventItem }>(`/events/${id}`, body)
+// 后端返回 204，没有响应体，所以泛型用 void
+export const deleteEvent = (id: number) =>
+  http.delete<void>(`/events/${id}`)

@@ -34,7 +34,10 @@
     <template v-else>
       <div class="rows">
         <!-- :key 用 id 而不是数组下标：下标在翻页时会重复，导致 Vue 复用错组件 -->
-        <article v-for="item in list" :key="item.id" class="row">
+        <!-- ★ 路径是 /events/:id（复数，和路由表一致）
+             写成 /event/101 不会被任何路由匹配，直接掉进最后的兜底规则
+             { path: '/:pathMatch(.*)*', redirect: '/' }，所以你看到的是"跳到首页" -->
+        <article v-for="item in list" :key="item.id" class="row" @click="router.push(`/events/${item.id}`)">
           <div class="row-main">
             <div class="row-head">
               <h3 class="row-title">{{ item.title }}</h3>
@@ -72,7 +75,7 @@
       </div>
     </template>
     <!-- v-model 绑开关，@created 监听"建好了" -->
-    <EventFormDialog v-model="dialogVisible" @created="onCreated" />
+    <EventFormDialog v-model="dialogVisible" @saved="onCreated" />
   </section>
 </template>
 
@@ -221,6 +224,18 @@ function formatDate(iso: string) {
   background: #fff;
   border: 1px solid #e8e8ec;
   border-radius: 12px;
+  /* ★ <article> 天生是普通文本容器，鼠标移上去是箭头，用户看不出这里能点
+     cursor: pointer 才会变成"小手"，这是可点击卡片的最低成本提示 */
+  cursor: pointer;
+  /* 只写 border-color / box-shadow，不写 all —— all 会把所有属性都做成动画，
+     包括布局属性，低端机上会掉帧 */
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+/* hover 单独写一条规则，不挤在上面那条里：
+   :hover 是"状态"，和基础样式混在一起会导致"移出鼠标后样式回不去"的错觉 */
+.row:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
 }
 .row-main {
   /* ★ 少了这一行，长文本会把整个卡片撑破，省略号永远不生效

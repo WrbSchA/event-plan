@@ -7,6 +7,7 @@ const AppLayout = () => import('@/layouts/AppLayout.vue')
 const HomeView = () => import('@/views/HomeView.vue')
 // 懒加载：只有访问 /events 时才去下载这个页面的代码
 const EventsView = () => import('@/views/EventsView.vue')
+const EventDetailView = () => import('@/views/EventDetailView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -18,8 +19,17 @@ const router = createRouter({
       component: AppLayout,
       meta: { requiresAuth: true },
       children: [
-        { path: '', name: 'home', component: HomeView },
-        { path: 'events', name: 'events', component: EventsView }
+        // ★ meta.menu：告诉侧边栏"这个页面属于哪个菜单项"
+        //   详情页和列表页属于同一个菜单，所以两者的 menu 都写 'events'
+        //   侧边栏只看这个字段，不再依赖 URL 前缀去猜
+        { path: '', name: 'home', component: HomeView, meta: { menu: 'home' } },
+        { path: 'events', name: 'events', component: EventsView, meta: { menu: 'events' } },
+        {
+          path: 'events/:id',
+          name: 'event-detail',
+          component: EventDetailView,
+          meta: { menu: 'events' }
+        }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }

@@ -5,10 +5,18 @@
       <div class="brand">event-planner</div>
       <!-- 到时改名字 -->
       <nav>
-        <!-- router-link 渲染成 <a>，但不会刷新整页，只做客户端跳转
-        它会自动给当前所在的链接加上 active 类名 -->
-        <router-link class="nav-item" to="/">今天</router-link>
-        <router-link class="nav-item" to="/events">事件</router-link>
+        <!-- ★ 为什么不用 active-class / exact-active-class？
+             它们比的是"路由记录是否相同"，不是"URL 前缀是否相同"。
+             /events 和 /events/:id 在路由表里是两条**平级**记录，
+             所以停在 /events/101 时，to="/events" 这个链接的 isActive 是 false，
+             结果就是详情页上侧边栏一个都不亮。
+             改用 meta.menu 判断：详情页和列表页的 menu 都是 'events'，自然一起亮。 -->
+        <router-link class="nav-item" to="/" :class="{ 'is-on': activeMenu === 'home' }">
+          今天
+        </router-link>
+        <router-link class="nav-item" to="/events" :class="{ 'is-on': activeMenu === 'events' }">
+          事件
+        </router-link>
         <a class="nav-item disabled">计划</a>
         <a class="nav-item disabled">日历</a>
         <a class="nav-item disabled">设置</a>
@@ -34,11 +42,17 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+
+// 高亮哪个菜单项，完全由路由的 meta.menu 决定
+// route.meta 是各层 meta 合并后的结果：父路由的 requiresAuth 和子路由的 menu 都在里面
+// String(...) 把「没写 menu 的页面」统一成空字符串，避免和 'home' 比较时类型不一致
+const activeMenu = computed(() => String(route.meta.menu ?? ''))
 // computed计算属性(且值变了自动重算，响应式)，返回用户昵称的首字母，如果没有昵称则返回问号(头像文字)
 // .?可选链，如果左边是null或undefined则不继续往下取属性，返回undefined，不会报错
 // 防止系统读不存在属性崩溃
@@ -91,8 +105,8 @@ async function onLogout() {
   cursor: pointer;
 }
 /* 当前选中项样式 */
-/* exact-active 是「路径完全相等」时才有，不是前缀匹配 */
-.nav-item.router-link-exact-active {
+/* 两个 router-link 都挂这个类，只是触发条件不同（精确 / 前缀） */
+.nav-item.is-on {
   background: #eef2ff;
   color: #2563eb;
   font-weight: 500;

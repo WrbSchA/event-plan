@@ -13,6 +13,7 @@ const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(50).default(10)
 })
+
 // 创建事件的请求体校验
 const createEventSchema = z.object({
   // .trim() 先去掉首尾空格再校验长度
@@ -31,7 +32,25 @@ const createEventSchema = z.object({
   importance: z.number().int().min(1, '重要度最低 1').max(5, '重要度最高 5').default(3),
 
   // 数组也要限制长度：接口是公开边界，不能假设调用方讲道理
+  // positive()元素>0,default([])不传默认空数组
   tagIds: z.array(z.number().int().positive()).max(10, '最多选择 10 个标签').default([]),
+})
+
+// :id 也是字符串，必须数字化 + 正数校验
+// 单独抽出来，三个路由共用，避免三个地方各写一遍
+const idSchema = z.coerce.number().int().positive()
+
+// PATCH 的 schema：所有字段都可选
+// ★ 注意这里一个 .default() 都不能有：
+//   .default() 会把"没传"变成"传了一个默认值"，
+//   于是用户只改标题，重要度却被悄悄重置成 3
+const updateEventSchema = z.object({
+  title: z.string().trim().min(1, '标题不能为空').max(200, '标题最长 200 个字').optional(),
+  content: z.string().max(5000, '正文最长 5000 个字').optional().nullable(),
+  happenedAt: z.coerce.date().optional(),
+  category: z.string().max(50, '分类最长 50 个字').optional().nullable(),
+  importance: z.number().int().min(1).max(5).optional(),
+  tagIds: z.array(z.number().int().positive()).max(10, '最多选择 10 个标签').optional(),
 })
 
 // 刻意写成两行：校验一行、调 service 一行
@@ -48,6 +67,30 @@ router.get('/', requireAuth, async (req, res) => {
   // req.userId! 的非空断言
   const data = await eventService.listEvents(req.userId!, query)
   res.json(data)
+})
+
+// 读一条
+router.get('/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  const event = await eventService.getEvent(req.userId!, id)
+  res.json({ event })
+})
+
+// 改一条。用 PATCH 不是 PUT：
+//   PUT 语义是"用我传的完整对象替换掉原资源"，
+//   PATCH 是"按我传的字段做局部修改"——我们的表单可能只改一个字段，PATCH 更贴切
+router.patch('/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  const input = updateEventSchema.parse(req.body)
+  const event = await eventService.updateEvent(req.userId!, id, input)
+  res.json({ event })
+})
+
+// 删一条。204 = 成功但没有响应体，前端不用解析 JSON
+router.delete('/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  await eventService.deleteEvent(req.userId!, id)
+  res.status(204).end()
 })
 
 export default router
