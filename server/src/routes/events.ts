@@ -1,17 +1,65 @@
 import { Router } from 'express'
-import { z } from 'zod'
+import { optional, z } from 'zod'
 import * as eventService from '../services/events'
 import { requireAuth } from '../middlewares/auth'
 
 const router = Router()
-
+// URL 上的空参数会以**空字符串**的形式出现：?keyword=&tagId=&from=
+// 直接 z.coerce 会得到"看起来合法、实际是垃圾"的值：
+//   Number('') === 0   → .positive() 直接报 400
+//   new Date('')       → Invalid Date → 报 400
+// 所以先用 preprocess 把空串洗成 undefined，再走 .optional() 的逻辑
+const emptyToUndefined = (v: unknown) => (v === '' || v === null ? undefined : v)
 // 校验URL上的query参数(字符串)
 const listQuerySchema = z.object({
   //z.coerce.number() 会先做类型转换再校验，等价于 Number(x) + 校验
   //.int() 排除 1.5 这种；.min() 排除 0 和负数
   //.default(1) 表示参数完全不传时用 1（所以 /api/events 也能正常返回）
   page: z.coerce.number().int().min(1).default(1),
-  size: z.coerce.number().int().min(1).max(50).default(10)
+  size: z.coerce.number().int().min(1).max(50).default(10),
+  // ── 以下五个是筛选条件。★ 一个 .default() 都不能有
+  //    加了默认值的后果：用户没选标签，也永远在按某个标签筛
+  //    「没传 = 不筛」这条语义只能靠 .optional() 表达
+  // 搜索词：标题或正文命中。max(100) 是防止有人传个 10 万字的串来打库
+  keyword: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(100, '搜索词最长100个字').optional()
+  ),
+  // 标签：URL 上永远是字符串 "7"，必须转成数字
+  // 每一层规则都写自己的中文消息：不加的话报错是英文的
+  // 「Invalid input: expected number, received NaN」，界面上会很突兀
+  tagId: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: '标签id必须是数字' })
+      .int('标签id必须是整数')
+      .positive('标签id必须是正数')
+      .optional()
+  ),
+  // 时间范围：前端传完整的 ISO 字符串（边界由前端算，因为只有前端知道用户时区）
+  // ★ zod 4 的自定义消息写法是 { error: '...' }，不是直接传字符串
+  //   不写的话报错是英文的「Invalid input: expected date, received Date」，很难懂
+  from: z.preprocess(
+    emptyToUndefined,
+    z.coerce.date({ error: '开始时间格式不对' }).optional(),
+  ),
+  to: z.preprocess(
+    emptyToUndefined,
+    z.coerce.date({ error: '结束时间格式不对' }).optional()
+  ),
+  // 重要度：精确匹配 1~5
+  // ★ 注意三个消息写在三个地方：
+  //   { error } 管"能不能转成数字"，.min / .max 各自管范围
+  //   只写 .min(1,'...') 的话，传 abc 仍然是英文报错
+  importance: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number({ error: '重要度必须是数字' })
+      .int('重要度必须是整数')
+      .min(1, '重要度最小 1')
+      .max(5, '重要度最大5')
+      .optional()
+  )
 })
 
 // 创建事件的请求体校验

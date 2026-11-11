@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { AppError } from '../errors'
 
@@ -39,15 +40,64 @@ function toListItem(e: EventRow): EventListItem {
   }
 }
 
+// 筛选条件的形状。这里是"service 自己的类型"，不依赖 zod
+// 好处：将来换成 GraphQL / tRPC 调用，这层不用动
+export type ListEventFilters = {
+  keyword?: string
+  tagId?: number
+  from?: Date
+  to?: Date
+  importance?: number
+}
+//按"用户到底选了什么"拼条件
+// 每一个 if 都对应一个筛选参数。没传 → 这个条件根本不出现在 where 里
+function buildWhere(userId: number, f: ListEventFilters): Prisma.EventWhereInput {
+  const where: Prisma.EventWhereInput = { userId }
+  // ① 关键词：标题 OR 正文命中
+  // if 不能省。写成 where.OR = [{ title: { contains: f.keyword } }] 常驻挂载，
+  // 会变成 OR: [{}]，而 {} 匹配一切 → 症状是"搜什么结果都一样"
+  if (f.keyword) {
+    where.OR = [
+      { title: { contains: f.keyword } },
+      { content: { contains: f.keyword } }
+    ]
+  }
+  // ② 标签：至少挂了这个标签
+  // ★★ 这里是最容易被"优化"掉的一行 if。省掉直接写 some: { tagId: f.tagId }，
+  //    当 tagId 是 undefined 时会退化成 some: {}，
+  //    语义变成"只要有关联标签就行"→ 所有没打标签的事件凭空消失
+  if (f.tagId) {
+    where.tags = { some: { tagId: f.tagId } }
+  }
+  // ③ 时间范围：两个边界可以只给一个（只看"某天之后"也是合法需求）
+  // 用展开语法按需拼，比先写 { gte: f.from ?? undefined } 更干净
+  if (f.from || f.to) {
+    where.happenedAt = {
+      ...(f.from ? { gte: f.from } : {}),
+      ...(f.to ? { lte: f.to } : {})
+    }
+  }
+  // ④ 重要度：精确匹配
+  if (f.importance) {
+    where.importance = f.importance
+  }
+  return where
+}
 export async function listEvents(
   userId: number,
-  params: { page: number; size: number },
+  params: { page: number; size: number } & ListEventFilters,
 ) {
-  const where = { userId }
+  // ★ count 和 findMany 必须用同一个 where
+  // 分开写两次很容易改了一处忘了另一处，
+  // 症状是「共 20 条」但列表只有 3 条，或者分页器页数不对
+  const where = buildWhere(userId, params)
 
   const [rows, total] = await Promise.all([
     prisma.event.findMany({
       where,
+      // 排序必须带第二个键 id：
+      // 只按 happenedAt 排，时间相同的记录每次返回顺序可能不同，
+      // 翻页会出现"同一条出现两次、另一条消失了"
       orderBy: [{ happenedAt: 'desc' }, { id: 'desc' }],
       skip: (params.page - 1) * params.size,
       take: params.size,

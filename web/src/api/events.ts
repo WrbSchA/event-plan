@@ -30,6 +30,15 @@ export interface PageResult<T> {
 export interface ListEventsQuery {
   page: number
   size: number
+  // ── 以下五个都是可选：不传就不筛
+  // axios 会自动丢掉 undefined 的字段，不会拼成 ?keyword=undefined
+  keyword?: string
+  tagId?: number
+  // ISO 字符串。边界（当天 00:00 / 23:59:59.999）由前端算，
+  // 因为只有前端知道用户所在时区
+  from?: string
+  to?: string
+  importance?: number
 }
 // http.get<返回类型>(路径, { params })
 // params 会被 axios 拼成 query string，即 /api/events?page=1&size=10
