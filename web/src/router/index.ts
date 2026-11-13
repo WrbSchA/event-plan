@@ -8,6 +8,7 @@ const HomeView = () => import('@/views/HomeView.vue')
 // 懒加载：只有访问 /events 时才去下载这个页面的代码
 const EventsView = () => import('@/views/EventsView.vue')
 const EventDetailView = () => import('@/views/EventDetailView.vue')
+const PlansView = () => import('@/views/PlansView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -24,6 +25,8 @@ const router = createRouter({
         //   侧边栏只看这个字段，不再依赖 URL 前缀去猜
         { path: '', name: 'home', component: HomeView, meta: { menu: 'home' } },
         { path: 'events', name: 'events', component: EventsView, meta: { menu: 'events' } },
+        // 计划列表。不写 children，因为它和事件一样是平级模块
+        { path: 'plans', name: 'plans', component: PlansView, meta: { menu: 'plans' } },
         {
           path: 'events/:id',
           name: 'event-detail',

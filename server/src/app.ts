@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser'
 import authRoutes from './routes/auth'
 import eventRoutes from './routes/events'
 import tagRoutes from './routes/tags'
+import planRoutes from './routes/plans'
 import { errorHandler } from './middlewares/error'
 // 一个对象，代表整个 Web 应用
 const app = express()
@@ -21,6 +22,7 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/events', eventRoutes)
 app.use('/api/tags', tagRoutes)
+app.use('/api/plans', planRoutes)
 // 错误必须放在所有路由之后，前面任何一环抛错，最终都流到这里
 app.use(errorHandler)
 
