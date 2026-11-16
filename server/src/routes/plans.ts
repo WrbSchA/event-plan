@@ -44,6 +44,39 @@ const createPlanSchema = z.object({
     .default([]),
 })
 
+// ── 路径参数 :id / :stepId 也是字符串，必须数字化
+// 不转的话 Prisma 会收到 "12"，MySQL 做隐式转换，
+// 传 "abc" 会变成 0，然后你查到"不存在"，误以为是权限问题
+const idSchema = z.coerce.number().int().positive()
+
+// ── 编辑计划 ★ 一个 .default() 都不能有，也不能出现 steps
+// 为什么不用 createPlanSchema.partial()：
+//   ① .partial() 不会去掉 .default()
+//      status 的 .default('DOING') 会让"只改标题"把状态重置成进行中
+//   ② steps 字段要是留下来，改标题就可能顺手把步骤清空
+const updatePlanSchema = z.object({
+  title: z.string().trim().min(1, '计划标题不能为空').max(200, '计划标题最长 200 个字').optional(),
+  description: z.string().max(5000, '描述最长 5000 个字').optional().nullable(),
+
+  // ★ 三态：undefined 不改 / null 清空 / 字符串 改
+  //   这里不能用 emptyToUndefined 洗，那样"清空日期"就变成了"不改日期"，
+  //   用户点了日期框的叉、保存后发现日期还在，而且没有任何报错
+  startDate: z.union([dateString, z.null()]).optional(),
+  dueDate: z.union([dateString, z.null()]).optional(),
+
+  status: statusSchema.optional(),
+})
+
+// ── 勾选一步：只收一个布尔值
+const toggleStepSchema = z.object({
+  isDone: z.boolean(),
+})
+
+// ── 加一步：只收内容，sortOrder 由后端算
+const addStepSchema = z.object({
+  content: z.string().trim().min(1, '步骤不能为空').max(500, '步骤最长 500 个字'),
+})
+
 router.get('/', requireAuth, async (req, res) => {
   const query = listQuerySchema.parse(req.query)
   const data = await planService.listPlans(req.userId!, query)
@@ -56,4 +89,47 @@ router.post('/', requireAuth, async (req, res) => {
   const plan = await planService.createPlan(req.userId!, input)
   res.status(201).json({ plan })
 })
+// 读详情：把完整步骤一起返回，前端不用再发一次请求
+router.get('/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  const plan = await planService.getPlan(req.userId!, id)
+  res.json({ plan })
+})
+// 改计划本身。PATCH 不是 PUT：
+//   PUT 语义是"用我传的完整对象替换掉原资源"（没传的字段会被清空）
+//   PATCH 是"只改我传的字段"——我们的表单可能只改一个标题，PATCH 才对
+router.patch('/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  const input = updatePlanSchema.parse(req.body)
+  const plan = await planService.updatePlan(req.userId!, id, input)
+  res.json({ plan })
+})
+// 删除。204 = 成功但没有响应体，前端不用解析 JSON
+router.delete('/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  await planService.deletePlan(req.userId!, id)
+  res.status(204).end()
+})
+// 加一步。加到集合里，所以是 POST，成功返回 201
+router.post('/:id/steps', requireAuth, async (req, res) => {
+  const planId = idSchema.parse(req.params.id)
+  const input = addStepSchema.parse(req.body)
+  await planService.addStep(req.userId!, planId, input.content)
+  // 加完返回完整详情：因为加步骤可能把 DONE 改回 DOING，
+  // 前端需要知道最新的 status / stepCount / doneCount
+  const plan = await planService.getPlan(req.userId!, planId)
+  res.status(201).json({ plan })
+})
+// 勾选 / 取消一步 ★ 今天的主角
+// ★ 路径里两个 id：planId 和 stepId。
+//   两个都必须进 SQL 的 WHERE，否则可以拿自己的计划 id 去改别人的步骤
+router.patch('/:id/steps/:stepId', requireAuth, async (req, res) => {
+  const planId = idSchema.parse(req.params.id)
+  const stepId = idSchema.parse(req.params.stepId)
+  const input = toggleStepSchema.parse(req.body)
+  const plan = await planService.setStepDone(req.userId!, planId, stepId, input.isDone)
+  res.json({ plan })
+})
+
+
 export default router

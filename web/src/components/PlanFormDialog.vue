@@ -2,7 +2,7 @@
   <!-- 计划弹窗,: ->v-bind单向绑定 -->
   <el-dialog
     v-model="visible"
-    title="新建计划"
+    :title="props.plan ? '编辑计划' : '新建计划'"
     width="560px"
     :close-on-click-modal="false"
   >
@@ -48,7 +48,10 @@
         </el-radio-group>
       </el-form-item>
         
-      <el-form-item label="步骤">
+      <!-- ★ 编辑模式下不显示步骤区：
+       步骤有 isDone 状态，如果在编辑里增删，"整体替换"会把勾选状态全丢掉。
+       步骤的增删和勾选都放在详情页，各走各的接口 -->
+      <el-form-item v-if="!props.plan" label="步骤">
         <div class="steps">
           <!-- ★ :key 用 s.id 而不是下标 i
                用下标的话，删除中间一行会让下面几行的输入内容错位 -->
@@ -76,10 +79,22 @@
 </template>
 
 <script setup lang="ts">
-import { reactive,ref } from 'vue';
+import { reactive,ref,watch } from 'vue';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { createPlan, PLAN_STATUS, PLAN_STATUS_LIST, type PlanStatus } from '@/api/plans'
+import {
+  createPlan,
+  updatePlan,
+  PLAN_STATUS,
+  PLAN_STATUS_LIST,
+  type PlanDetail,
+  type PlanStatus,
+} from '@/api/plans'
 
+// ★ 不传 plan = 新建，传了 = 编辑。
+//   可选 props 让一个组件干两件事，比复制一份 PlanEditDialog 更不容易走偏
+const props = defineProps<{
+  plan?: PlanDetail | null
+}>()
 const visible=defineModel<boolean>({required:true})
 const emit=defineEmits<{saved:[]}>()
 const formRef=ref<FormInstance>()
@@ -115,32 +130,85 @@ function removeStep(i: number) {
   }
   form.steps.splice(i, 1)
 }
+// ★ 弹窗每次打开都要重新填一遍，所以监听 visible 变成 true，
+//   不能用 onMounted —— 组件只在第一次创建时 mounted 一次，
+//   之后再打开弹窗它是复用的，onMounted 不会再跑。
+//   症状：第二次打开时看到的是上一次的内容
+watch(visible, (open) => {
+  if (!open) return
+
+  const p = props.plan
+  if (p) {
+    // 编辑：把这条计划的数据灌进表单
+    form.title = p.title
+    // ★ 数据库是 string | null，表单用 ''。
+    //   原因是 el-input 的 v-model 传 null 会显示成 "null" 四个字母
+    form.description = p.description ?? ''
+    // 日期本来就是 'YYYY-MM-DD' 字符串或 null，直接对上，不需要转换
+    form.startDate = p.startDate
+    form.dueDate = p.dueDate
+    form.status = p.status
+    // 不清空 steps：编辑模式下这一步区域根本不显示，
+    // 而且清空它会导致下次新建时是空的——下面 else 分支会处理
+  } else {
+    // 新建：全部清空，回到初始状态
+    form.title = ''
+    form.description = ''
+    form.startDate = null
+    form.dueDate = null
+    form.status = 'DOING'
+    stepSeq = 1
+    form.steps = [{ id: stepSeq++, content: '' }]
+  }
+
+  // 清掉上一次的校验红字：不清理的话，重新打开还显示"请填标题"
+  formRef.value?.clearValidate()
+})
 
 async function onSubmit() {
+  // 防重复提交：连点两下会发两个请求，建出两条一模一样的计划
   if (submitting.value) return
 
+  // validate() 校验失败会 reject，catch 成 false
   const ok = await formRef.value?.validate().catch(() => false)
   if (!ok) return
 
-  // ★ 空行不是错误，是"我不想填这一行"，所以过滤掉而不是报错
-  const steps = form.steps.map((s) => s.content.trim()).filter(Boolean)
-
   submitting.value = true
   try {
-    await createPlan({
-      title: form.title,
-      description: form.description || null,
-      // 已经是 'YYYY-MM-DD' 了，直接传，不需要任何转换
-      startDate: form.startDate,
-      dueDate: form.dueDate,
-      status: form.status,
-      steps,
-    })
-    ElMessage.success('已创建')
+    if (props.plan) {
+      // ── 编辑：只提交计划本身的字段，不传 steps
+      // 为什么用 || null 而不是 ?? null：用户把描述清空后是 ''，
+      // 用 || 才能把空字符串变成 null 存进库（?? 会保留 ''）
+      await updatePlan(props.plan.id, {
+        title: form.title,
+        description: form.description || null,
+        // ★ 日期直接传：null 表示"清空"，字符串表示"改成这天"
+        //   后端 schema 是 z.union([dateString, z.null()])，两种都收
+        startDate: form.startDate,
+        dueDate: form.dueDate,
+        status: form.status,
+      })
+      ElMessage.success('已保存')
+    } else {
+      // ── 新建：和第七天一样
+      // 空行不是错误，是"我不想填这一行"，所以过滤掉而不是报错
+      const steps = form.steps.map((s) => s.content.trim()).filter(Boolean)
+      await createPlan({
+        title: form.title,
+        description: form.description || null,
+        startDate: form.startDate,
+        dueDate: form.dueDate,
+        status: form.status,
+        steps,
+      })
+      ElMessage.success('已创建')
+    }
+
     visible.value = false
+    // 父组件靠这个事件知道"数据变了，该刷了"
     emit('saved')
   } catch {
-    /* 拦截器已经提示，保持弹窗打开让用户改 */
+    /* 拦截器已经弹过提示，弹窗保持打开让用户改 */
   } finally {
     submitting.value = false
   }

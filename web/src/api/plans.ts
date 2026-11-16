@@ -33,22 +33,15 @@ export interface PlanItem {
 }
 export interface ListPlansQuery {
   page: number
-  // ★ 是 size 不是 siza：这个字段名必须和后端 query 参数一致，
-  //   写错了 axios 就会拼出 ?siza=10，后端收不到 size，永远用默认值 10
   size: number
   // 不传 = 不筛（「全部」标签页）
   status?: PlanStatus
 }
-
-// 列表：GET /api/plans?page=1&size=10&status=DOING
-// 和事件列表同样用泛型 PageResult<PlanItem>
 export const listPlans = (params: ListPlansQuery) =>
   http.get<PageResult<PlanItem>>('/plans', { params })
-
-// 创建请求体
-// 日期传 'YYYY-MM-DD' 字符串，不是 toISOString()
-// ★ ISO 长串会被后端 regex 拒掉（400），这是刻意的：
-//   让错误在开发期暴露，而不是变成"差一天"藏进数据库
+// 请求体：日期传 'YYYY-MM-DD' 字符串
+// ★ 不是 toISOString()。ISO 长串会被后端 regex 拒掉（400），
+//   这是刻意的：让错误在开发期就暴露，而不是变成"日期差一天"藏进数据库
 export interface CreatePlanInput {
   title: string
   description?: string | null
@@ -58,7 +51,56 @@ export interface CreatePlanInput {
   // 只传内容，顺序就是数组顺序；sortOrder 由后端生成
   steps: string[]
 }
-
-// 返回 { plan }，和事件的 { event } 一样是单个对象
 export const createPlan = (body: CreatePlanInput) =>
   http.post<{ plan: PlanItem }>('/plans', body)
+
+// 详情里的一步。
+// ★ 字段名必须和后端 PlanStepItem 一字不差：
+//   写成 done 而不是 isDone，TS 不会报错（只要你不读它），
+//   但页面上永远是"未完成"
+export interface PlanStepItem {
+  id: number
+  content: string
+  isDone: boolean
+  sortOrder: number
+}
+
+// 详情 = 列表项 + 完整步骤
+// ★ 用 extends 而不是把 PlanItem 的 9 个字段重抄一遍：
+//   重抄的话，将来列表加字段，详情这份不会自动跟着变，
+//   而两处都能编译通过，你根本不会发现哪里不一致
+export interface PlanDetail extends PlanItem {
+  steps: PlanStepItem[]
+}
+
+// 编辑的请求体
+// ★ 全部可选，且日期可以是 null —— null 的语义是"清空"，
+//   不传（undefined）的语义是"不改"，两者不能混
+export interface UpdatePlanInput {
+  title?: string
+  description?: string | null
+  startDate?: string | null
+  dueDate?: string | null
+  status?: PlanStatus
+}
+
+// 读详情。返回 { plan }，所以泛型是 { plan: PlanDetail }
+export const getPlan = (id: number) =>
+  http.get<{ plan: PlanDetail }>(`/plans/${id}`)
+
+// 改计划本身
+export const updatePlan = (id: number, body: UpdatePlanInput) =>
+  http.patch<{ plan: PlanItem }>(`/plans/${id}`, body)
+
+// 删除：后端返回 204 没有响应体，所以泛型写 void
+export const deletePlan = (id: number) =>
+  http.delete<void>(`/plans/${id}`)
+
+// 加一步。返回完整详情（因为加步骤可能把「已完成」改回「进行中」）
+export const addStep = (planId: number, content: string) =>
+  http.post<{ plan: PlanDetail }>(`/plans/${planId}/steps`, { content })
+
+// 勾选 / 取消一步 ★ 今天的主角
+// 返回完整详情：勾选可能联动改掉 plan.status，只返回 step 的话前端拿不到
+export const setStepDone = (planId: number, stepId: number, isDone: boolean) =>
+  http.patch<{ plan: PlanDetail }>(`/plans/${planId}/steps/${stepId}`, { isDone })

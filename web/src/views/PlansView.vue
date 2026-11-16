@@ -46,7 +46,8 @@
     <!-- ④ 正常 -->
     <template v-else>
       <div class="cards">
-        <article v-for="p in list" :key="p.id" class="card">
+                <!-- ★ 整行可点：比"只有标题是链接"好点得多 -->
+        <article v-for="p in list" :key="p.id" class="card" @click="router.push(`/plans/${p.id}`)">
           <div class="card-head">
             <h3 class="card-title">{{ p.title }}</h3>
             <!-- 状态胶囊：颜色和文案都来自映射表 -->
@@ -267,6 +268,14 @@ watch(
   border: 1px solid #e8e8ec;
   border-radius: 12px;
   padding: 16px 20px;
+  /* ★ 不写 cursor，鼠标还是箭头，用户不知道这卡片能点 */
+  cursor: pointer;
+  /* 只列要动的两个属性。写 all 会让布局属性也做动画，长列表滚动掉帧 */
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
 }
 .card-head {
   display: flex;

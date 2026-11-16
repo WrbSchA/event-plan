@@ -9,6 +9,7 @@ const HomeView = () => import('@/views/HomeView.vue')
 const EventsView = () => import('@/views/EventsView.vue')
 const EventDetailView = () => import('@/views/EventDetailView.vue')
 const PlansView = () => import('@/views/PlansView.vue')
+const PlanDetailView = () => import('@/views/PlanDetailView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,6 +28,14 @@ const router = createRouter({
         { path: 'events', name: 'events', component: EventsView, meta: { menu: 'events' } },
         // 计划列表。不写 children，因为它和事件一样是平级模块
         { path: 'plans', name: 'plans', component: PlansView, meta: { menu: 'plans' } },
+        // 计划详情。meta.menu 还是 'plans'，
+        // 这样停在 /plans/3 时侧边栏「计划」依然高亮
+        {
+          path: 'plans/:id',
+          name: 'plan-detail',
+          component: PlanDetailView,
+          meta: { menu: 'plans' }
+        },
         {
           path: 'events/:id',
           name: 'event-detail',
