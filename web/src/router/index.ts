@@ -10,6 +10,7 @@ const EventsView = () => import('@/views/EventsView.vue')
 const EventDetailView = () => import('@/views/EventDetailView.vue')
 const PlansView = () => import('@/views/PlansView.vue')
 const PlanDetailView = () => import('@/views/PlanDetailView.vue')
+const CalendarView = () => import('@/views/CalendarView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -28,6 +29,9 @@ const router = createRouter({
         { path: 'events', name: 'events', component: EventsView, meta: { menu: 'events' } },
         // 计划列表。不写 children，因为它和事件一样是平级模块
         { path: 'plans', name: 'plans', component: PlansView, meta: { menu: 'plans' } },
+        // 日历。meta.menu 用自己的值 'calendar'，
+        // 侧边栏靠它判断高亮，不用管 URL 长什么样
+        { path: 'calendar', name: 'calendar', component: CalendarView, meta: { menu: 'calendar' } },
         // 计划详情。meta.menu 还是 'plans'，
         // 这样停在 /plans/3 时侧边栏「计划」依然高亮
         {

@@ -79,3 +79,25 @@ export const updateEvent = (id: number, body: UpdateEventInput) =>
 // 后端返回 204，没有响应体，所以泛型用 void
 export const deleteEvent = (id: number) =>
   http.delete<void>(`/events/${id}`)
+
+// 日历上一条事件的形状。
+// 比 EventItem 少很多字段，因为格子里只放得下一行标题
+export interface CalendarEventItem {
+  id: number
+  title: string
+  // ★ ISO 串，不是 'YYYY-MM-DD'
+  //   分组时要用 new Date(it) 还原成时刻，再按**本地时区**取年月日
+  happenedAt: string
+  importance: number
+  category: string | null
+  // 第一个标签的颜色，null 表示没标签
+  color: string | null
+}
+
+// 按时间范围拉日历数据
+// from / to 必须是完整 ISO 串（带 T 和 Z），
+// 不是 'YYYY-MM-DD' —— 后者缺时分秒，后端不知道边界在哪
+export const listCalendar = (from: string, to: string) =>
+  http.get<{ list: CalendarEventItem[]; total: number }>('/events/calendar', {
+    params: { from, to },
+  })

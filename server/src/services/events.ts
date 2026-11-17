@@ -248,3 +248,65 @@ export async function deleteEvent(userId: number, id: number) {
   // schema 里 EventTag 的两个外键都配了 onDelete: Cascade，数据库会自动清
   await prisma.event.delete({ where: { id } })
 }
+// ── 日历上一格的形状。比 EventListItem 少很多字段，因为格子放不下
+export type CalendarEvent = {
+  id: number
+  title: string
+  // ★ 这里返回 ISO 字符串，不是 Date，也不是 'YYYY-MM-DD'。
+  //   为什么不在这里直接算好"哪一天"：
+  //   服务器可能跑在 UTC 时区的容器里，它算出来的"天"是 UTC 的天，
+  //   和用户眼睛看到的那一天可能差一天（东八区 0~8 点的事件）。
+  //   正确做法是原始时刻给前端，让前端用**用户本地时区**分组。
+  happenedAt: string
+  importance: number
+  category: string | null
+  // 第一个标签的颜色，用来在格子里画一个小色条。
+  // 没有标签就是 null，前端用默认色
+  color: string | null
+}
+
+// ── 按时间范围查事件，给日历用
+// from / to 都是**必填**：日历永远知道自己在看哪个月，
+// 不给范围就等于全表扫描，那是另一种事故
+export async function listCalendar(userId: number, from: Date, to: Date) {
+  const rows = await prisma.event.findMany({
+    where: {
+      userId,
+      // gte / lte 是闭区间，两端都包含
+      happenedAt: { gte: from, lte: to },
+    },
+    // 同一天内按时间先后排，格子里的事件顺序才稳定
+    orderBy: { happenedAt: 'asc' },
+    // ★ 硬上限：没有分页就必须有它。
+    //   不加的话，有人传 from=1970&to=2099 会让数据库一次吐十几万行
+    take: 500,
+    select: {
+      id: true,
+      title: true,
+      happenedAt: true,
+      importance: true,
+      category: true,
+      // ★ 关系上也能 take：每个事件只取**第一个**标签
+      //   日历上只画一个色点，取全部标签没有意义，还多传数据
+      tags: {
+        take: 1,
+        select: { tag: { select: { color: true } } },
+      },
+    },
+  })
+
+  return {
+    list: rows.map((e) => ({
+      id: e.id,
+      title: e.title,
+      // Date → ISO 串。JSON 里没有 Date 类型，这一步迟早要做
+      happenedAt: e.happenedAt.toISOString(),
+      importance: e.importance,
+      category: e.category,
+      // 中间表结构不外泄：tags[0].tag.color → color
+      color: e.tags[0]?.tag.color ?? null,
+    })),
+    // 让前端知道"有没有被 500 截断"。目前不做处理，但留着这个数
+    total: rows.length,
+  }
+}

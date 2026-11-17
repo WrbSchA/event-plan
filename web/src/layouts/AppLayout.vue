@@ -17,10 +17,12 @@
         <router-link class="nav-item" to="/events" :class="{ 'is-on': activeMenu === 'events' }">
           事件
         </router-link>
-        <router-link class="nav-item" to="/plans" :class="{ 'is-on': activeMenu === 'plans' }">
+                <router-link class="nav-item" to="/plans" :class="{ 'is-on': activeMenu === 'plans' }">
           计划
         </router-link>
-        <a class="nav-item disabled">日历</a>
+        <router-link class="nav-item" to="/calendar" :class="{ 'is-on': activeMenu === 'calendar' }">
+          日历
+        </router-link>
         <a class="nav-item disabled">设置</a>
       </nav>
     </aside>

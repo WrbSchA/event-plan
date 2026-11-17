@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { optional, z } from 'zod'
+import { z } from 'zod'
 import * as eventService from '../services/events'
 import { requireAuth } from '../middlewares/auth'
 
@@ -87,6 +87,14 @@ const createEventSchema = z.object({
 // :id 也是字符串，必须数字化 + 正数校验
 // 单独抽出来，三个路由共用，避免三个地方各写一遍
 const idSchema = z.coerce.number().int().positive()
+// ── 日历的时间范围
+// ★ from / to 都是**必填**（没有 .optional()）：
+//   日历永远知道自己在看哪个月，不给范围就是全表扫描。
+//   这和列表接口的 from/to 不一样，那里是可选的筛选条件
+const calendarQuerySchema = z.object({
+  from: z.coerce.date({ error: '开始时间格式不对' }),
+  to: z.coerce.date({ error: '结束时间格式不对' }),
+})
 
 // PATCH 的 schema：所有字段都可选
 // ★ 注意这里一个 .default() 都不能有：
@@ -114,6 +122,18 @@ router.get('/', requireAuth, async (req, res) => {
   const query = listQuerySchema.parse(req.query)
   // req.userId! 的非空断言
   const data = await eventService.listEvents(req.userId!, query)
+  res.json(data)
+})
+
+// ★★★ 这条必须放在 GET '/:id' 的**前面**，否则永远走不到这里。
+// Express 是"从上到下第一个匹配就执行"，不是"最精确的优先"。
+// 放到 /:id 后面的话，/api/events/calendar 会命中 /:id，
+// req.params.id 拿到字符串 'calendar'，
+// z.coerce.number() 转成 NaN → 400「expected number」
+// 症状是"id 必须是数字"，你会去查前端传参，而真正的原因是顺序
+router.get('/calendar', requireAuth, async (req, res) => {
+  const q = calendarQuerySchema.parse(req.query)
+  const data = await eventService.listCalendar(req.userId!, q.from, q.to)
   res.json(data)
 })
 
