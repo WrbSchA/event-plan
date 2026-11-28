@@ -315,7 +315,7 @@ async function onDelete() {
 }
 .panel {
   background: #fff;
-  border: 1px solid #e8e8ec;
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
 }
@@ -351,7 +351,7 @@ async function onDelete() {
 }
 .pill-btn {
   /* 用 button 重置样式：默认有边框和背景，先清掉 */
-  border: 1px solid #e8e8ec;
+  border: 1px solid var(--card-border);
   background: #fff;
   color: #999;
   font-size: 12px;

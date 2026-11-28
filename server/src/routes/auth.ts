@@ -3,6 +3,7 @@ import { z } from 'zod'
 import * as authService from '../services/auth'
 import { requireAuth } from '../middlewares/auth'
 import { AUTH_COOKIE, authCookieOptions } from '../lib/jwt'
+import { AppError } from '../errors'
 
 const router = Router()
 // z.object校验对象
@@ -50,5 +51,42 @@ router.get('/me', requireAuth, async (req, res) => {
   const user = await authService.findMe(req.userId!)
   res.json({ user })
 })
+
+//改昵称
+// ★ 一个字段都不写 .default()：`.default()` 会在字段缺失时填入默认值，
+// 客户端漏传一个字段，你就把用户数据悄悄覆盖成默认值了。
+const updateProfileSchema = z.object({
+  // .trim() 先去掉首尾空格，"  " 这种全空格昵称就会被 min(1)拦住
+  nickname: z.string().trim().min(1, '昵称不能为空').max(50, '昵称最长50个字')
+})
+
+//改密码.形状校验只到"是不是字符串、够不够长"这一层
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, '请输入当前密码'),
+  // 和注册保持一致：至少 8 位。
+  newPassword: z.string().min(8, '新密码至少8位')
+})
+
+//该当前登录用户的资料
+router.patch('/me', requireAuth, async (req, res) => {
+  const input = updateProfileSchema.parse(req.body)
+  const user = await authService.updateProfile(req.userId!, input)
+  // 返回完整 user 而不是 { ok: true }：
+  // 前端 store 要用它整体替换本地的 user，省一次 /auth/me
+  res.json({ user })
+})
+
+//改密码
+router.patch('/password', requireAuth, async (req, res) => {
+  const input = changePasswordSchema.parse(req.body)
+  if (input.currentPassword == input.newPassword) {
+    throw new AppError(400, '新密码不能和当前密码相同', 'SAME_PASSWORD')
+  }
+  await authService.changePassword(req.userId!, input)
+  // ★ 不签发新 token：JWT 只装 userId，密码变了它也依然有效。
+  //   所以这里只回一个确认，前端清空表单继续留在当前页
+  res.json({ ok: true })
+})
+
 // 导出router对象，默认导出，导入时名字随便起
 export default router

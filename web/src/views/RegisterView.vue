@@ -1,33 +1,114 @@
 <!-- 注册 -->
 <template>
-  <div class="auth-wrap"><!-- 布局 -->
-    <div class="auth-card"><!-- 卡片外观 -->
-      <h1>创建账号</h1>
-      <el-form label-position="top" @submit.prevent="onSubmit">
-        <el-form-item lable="昵称">
-          <!-- 双向绑定 -->
-          <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="50"/>
-        </el-form-item>
-        <el-form-item lable="邮箱">
-          <el-input v-model="form.email" placeholder="请输入邮箱" />
-        </el-form-item>
-        <el-form-item lable="密码">
-          <!-- 输入内容为原点，显示“眼睛”图标，按回车直接提交 -->
-          <el-input 
-            v-model="form.password" 
-            type="password"  
-            show-password
-            placeholder="至少8位"
-            @keyup.enter="onSubmit"
-          />
-        </el-form-item>
+  <div class="auth-wrap"><!-- 整页背景 -->
+    <!-- 小星星 + 大空心星：和登录页同一套 -->
+    <div class="stars" aria-hidden="true">
+      <span
+        v-for="(s, i) in stars"
+        :key="i"
+        class="star"
+        :style="{
+          left: s.x + '%',
+          top: s.y + '%',
+          width: s.size + 'px',
+          height: s.size + 'px',
+          animationDelay: s.delay + 's',
+          animationDuration: s.duration + 's',
+        }"
+      ></span>
+      <!-- 大空心星：数量少、位置手选，才像设计过的 -->
+      <svg
+        v-for="(s, i) in bigStars"
+        :key="'big' + i"
+        class="star-outline"
+        viewBox="-6 -6 112 112"
+        aria-hidden="true"
+        :style="{
+          left: s.left,
+          top: s.top,
+          width: s.size + 'px',
+          height: s.size + 'px',
+          animationDelay: s.delay,
+          animationDuration: s.duration,
+        }"
+      >
+        <polygon
+          points="50,0 61,35 98,35 68,57 79,91 50,70 21,91 32,57 2,35 39,35"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="6"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </div>
+
+    <!-- 左右两栏的大盒子 -->
+    <div class="table">
+      <!-- 左：欢迎区 -->
+      <div class="auth-wel">
+        <h1>Welcome to 拾光!</h1>
+        <p>This is a event-plan website.</p>
+        <div class="pattern">
+          <h1>>_<</h1>
+        </div>
+      </div>
+
+      <!-- 右：注册表单 -->
+      <div class="auth-card">
+        <h1>注册账号</h1>
+        <el-form label-position="top" @submit.prevent="onSubmit">
+          <el-form-item label="昵称">
+            <!-- 双向绑定 -->
+            <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="50">
+              <template #suffix>
+                <span
+                  v-if="form.nickname"
+                  class="clear-x"
+                  @mousedown.prevent
+                  @click="form.nickname = ''"
+                >×</span>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="邮箱">
+            <el-input v-model="form.email" placeholder="请输入邮箱">
+              <template #suffix>
+                <span
+                  v-if="form.email"
+                  class="clear-x"
+                  @mousedown.prevent
+                  @click="form.email = ''"
+                >×</span>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item label="密码">
+            <!-- 输入内容为原点，显示“眼睛”图标，按回车直接提交 -->
+            <el-input
+              v-model="form.password"
+              type="password"
+              show-password
+              placeholder="至少8位"
+              @keyup.enter="onSubmit"
+            >
+              <template #suffix>
+                <span
+                  v-if="form.password"
+                  class="clear-x"
+                  @mousedown.prevent
+                  @click="form.password = ''"
+                >×</span>
+              </template>
+            </el-input>
+          </el-form-item>
           <el-button type="primary" :loading="submitting" style="width:100%" @click="onSubmit">
             注册
           </el-button>
-      </el-form>
-      <p class="switch">
-        已有账号？<router-link to="/login">去登录</router-link>
-      </p>
+        </el-form>
+        <p class="switch">
+          已有账号？<router-link to="/login">去登录</router-link>
+        </p>
+      </div>
     </div>
   </div>
 </template>
@@ -37,6 +118,25 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+
+// ── 只是装饰数据，和登录页各算各的（每次进页面位置都不同） ──
+// 只在组件创建时算一次；写在模板里会导致每次重渲染星星都乱跳
+const stars = Array.from({ length: 24 }, () => ({
+  x: Math.random() * 100,
+  y: Math.random() * 100,
+  size: 5 + Math.random() * 7,
+  delay: Math.random() * 4,
+  duration: 2.5 + Math.random() * 2.5,
+}))
+const bigStars = [
+  { left: '5%',  top: '8%',  size: 132, delay: '-1.2s', duration: '7s'   },
+  { left: '79%', top: '5%',  size: 96,  delay: '-4.5s', duration: '6s'   },
+  { left: '87%', top: '60%', size: 124, delay: '-2.8s', duration: '8s'   },
+  { left: '9%',  top: '68%', size: 74,  delay: '-0.6s', duration: '6.5s' },
+  { left: '69%', top: '85%', size: 60,  delay: '-3.3s', duration: '5.5s' },
+  { left: '37%', top: '3%',  size: 66,  delay: '-5.1s', duration: '7.5s' },
+  { left: '2%',  top: '40%', size: 54,  delay: '-2.0s', duration: '6.2s' },
+]
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -70,19 +170,172 @@ async function onSubmit(){
   /* 居中 */
   display:grid;
   place-items: center;
-  background: #f5f6f8;
+  background: linear-gradient(to right,rgb(247,209,215),rgb(191,227,241));
+  position: relative;   /* ★ 星星以它为定位基准 */
+  overflow: hidden;     /* ★ 星星不会溢出到页面外 */
 }
-.auth-card{
+
+/* ── 星星层（和登录页一致） ── */
+.stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;   /* ★ 不挡住输入框和按钮 */
+  z-index: 0;
+}
+.star {
+  position: absolute;
+  background: rgba(244, 249, 216, 0.5);
+  clip-path: polygon(
+    50% 0%,   61% 35%,  98% 35%,  68% 57%,  79% 91%,
+    50% 70%,  21% 91%,  32% 57%,  2% 35%,   39% 35%
+  );
+  animation: twinkle 3s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+.star:nth-child(3n) {
+  background: #fcf8e1;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.12; transform: scale(0.75); }
+  50%      { opacity: 1;    transform: scale(1.2);  }
+}
+.star-outline {
+  position: absolute;
+  color: #f8ebc1;
+  opacity: 0.75;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  filter:
+    drop-shadow(0 0 4px rgba(255, 246, 210, 0.9))
+    drop-shadow(0 0 16px rgba(243, 233, 198, 0.5));
+  animation: star-glow 7s ease-in-out infinite;
+}
+@keyframes star-glow {
+  0%, 100% { opacity: 0.3;  transform: rotate(0deg) scale(0.94); }
+  50%      { opacity: 0.95; transform: rotate(9deg) scale(1.06); }
+}
+
+/* ── 大盒子：注册页多一个字段，所以高度比登录页高一点 ── */
+.table{
+  display: flex;
+  min-height: 470px;
+  background: linear-gradient(to right,rgb(253, 228, 231),rgb(209, 237, 248));
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  position: relative;
+  z-index: 1;           /* ★ 盖住星星层 */
+}
+
+/* ── 左：欢迎区 ── */
+.auth-wel{
+  width: 360px;
+  padding: 45px;
+  position: relative;
+}
+/* 中间那条竖线：伪元素画，阴影只从线本身发出 */
+.auth-wel::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: -1px;
+  width: 1.5px;
+  background: #d4d4d4e5;
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+.auth-wel h1{
+  font-weight: 500;
+  margin: 0 0 24px;
+  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
+  text-align: center;
+}
+.auth-wel p{
+  margin: 0;
+}
+.pattern{
+  width: 150px;
+  height: 150px;
+  background: #fefdfd;
+  border: 2px solid #f2d2cd;
+  border-radius: 50%;
+  box-sizing: border-box;
+  margin: 70px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pattern h1{
+  margin: 0;
+  font-size: 40px;
+  font-weight: 700;
+}
+
+/* ── 右：表单区 ── */
+.auth-card {
   width: 360px;
   padding: 32px;
-  background: #fff;
-  border-radius: 12px;
-  border: 1px solid #e8e8ec;
 }
-h1{
-  font-size:20px;
+.auth-card h1 {
+  font-size: 23px;
   font-weight: 500;
-  margin:0 0 24px;
+  margin: 0 0 24px;
+  color:#fefefe;
+  text-shadow: 0 2px 4px rgba(1, 70, 87, 0.35);
+  text-align: center;
+}
+
+/* ── 输入框：淡蓝边框 + 柔和外阴影 ──
+   Element Plus 的"边框"其实是 __wrapper 上的 inset box-shadow，
+   改 border 无效；三个状态各由一个变量控制，
+   且变量必须写在 .el-input 自己身上（它内部重新声明了同名变量）。 */
+.auth-card :deep(.el-input) {
+  --el-input-border-color: #b9d4f2;
+  --el-input-hover-border-color: #8ec2f2;
+  --el-input-focus-border-color: #5aa9ef;
+  --el-input-border-radius: 8px;
+
+  /* 外阴影挂在 .el-input 上：EP 在 hover/focus 时会整条重写 __wrapper 的 box-shadow */
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(90, 169, 239, 0.22);
+  transition: box-shadow 0.2s ease;
+}
+.auth-card :deep(.el-input:focus-within) {
+  box-shadow: 0 4px 14px rgba(90, 169, 239, 0.32);
+}
+
+/* ── 自己写的清空按钮：纯 ×，有内容就显示 ── */
+.clear-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 17px;
+  line-height: 1;
+  color: #a8b4c4;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s;
+}
+.clear-x:hover {
+  color: #5aa9ef;
+}
+
+/* ── 按钮配色 ── */
+.auth-card :deep(.el-button--primary) {
+  --el-button-bg-color: #5e8ebd;
+  --el-button-border-color: #7fb2e5;
+  --el-button-hover-bg-color: #93c1ec;
+  --el-button-hover-border-color: #93c1ec;
+  --el-button-active-bg-color: #6a9fd4;
+  --el-button-active-border-color: #6a9fd4;
+}
+.el-button{
+  margin-top: 15px;
 }
 .switch{
   margin:16px 0 0;

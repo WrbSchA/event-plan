@@ -276,6 +276,7 @@ watch(
   font-size: 20px;
   font-weight: 500;
   margin: 0;
+  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
 }
 .nav {
   display: flex;
@@ -289,12 +290,18 @@ watch(
 }
 .panel {
   background: #fff;
-  border: 1px solid #e8e8ec;
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 16px;
   /* 小屏幕上 7 列会很挤，允许横向滚动而不是把字压碎 */
   overflow-x: auto;
-  transition: opacity 0.15s;
+  /* ★ 原来这里写了两条 transition，后一条会把前一条整个覆盖，
+     结果 opacity 的过渡根本没生效（翻月时是"啪"一下变暗）。
+     transition 是简写属性，多条必须合成一条，用逗号分隔 */
+  transition:
+    opacity 0.15s ease,
+    box-shadow 0.22s ease;
+  box-shadow: var(--shadow-card);
 }
 /* 翻月/切换时轻微变暗：告诉用户"还在加载"，
    比闪一下空白好，也比整页骨架屏轻 */
@@ -334,7 +341,7 @@ watch(
   /* 列之间留 1px，靠背景色透出来当分割线，比给每个格子加 border 干净 */
   gap: 1px;
   background: #f0f0f3;
-  border: 1px solid #f0f0f3;
+  border: 1px solid var(--card-border);
   border-radius: 8px;
   overflow: hidden;
   min-width: 640px;
@@ -353,7 +360,7 @@ watch(
 }
 /* 非本月：整个格子压暗，一眼能区分 */
 .cell.out {
-  background: #fcfcfd;
+  background: #fff9f2;
 }
 .cell.out .day {
   color: #c8c8cd;

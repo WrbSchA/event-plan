@@ -2,8 +2,10 @@
 <template>
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand">event-planner</div>
-      <!-- 到时改名字 -->
+      <div class="logo">
+        <h1>拾光</h1>
+      </div>
+      <div class="brand">event-planner<hr></div>
       <nav>
         <!-- ★ 为什么不用 active-class / exact-active-class？
              它们比的是"路由记录是否相同"，不是"URL 前缀是否相同"。
@@ -23,12 +25,14 @@
         <router-link class="nav-item" to="/calendar" :class="{ 'is-on': activeMenu === 'calendar' }">
           日历
         </router-link>
-        <a class="nav-item disabled">设置</a>
+        <router-link class="nav-item" to="/settings" :class="{ 'is-on': activeMenu === 'settings' }">
+          设置
+        </router-link>
       </nav>
     </aside>
     <div class="main">
       <header class="topbar">
-        <span class="hint">事件 / 计划 / 日历 将在接下来的切片里逐个填上</span>
+        <span class="hint">记录 · 计划 · 回顾</span>
         <div class="user">
           <span class="avatar">{{ initial }}</span>
           <span class="name">{{ auth.user?.nickname }}</span>
@@ -81,20 +85,51 @@ async function onLogout() {
   min-height: 100vh;
   background:#f5f6f8;
 }
-/* 固定高度 */
+/* 侧边栏 */
 .sidebar{
   width: 200px;
   padding:20px 12px;
-  background: #fff;
+  background: linear-gradient(to top,rgb(246, 252, 254),rgb(252, 233, 235));
   border-right: 1px solid #e8e8ec;
   /* 防止侧边栏被压坏 */
   flex-shrink:0;
 }
+.logo h1{
+  margin: 0;
+  text-shadow: 0 3px 4px rgba(67, 2, 2, 0.35);
+
+}
 .brand{
   font-size: 15px;
   font-weight: 500;
-  padding:0 12px 20px;
+  padding:0 0 20px;
 }
+.brand hr{
+  /* ① 必写：清掉浏览器默认的立体边框。
+        <hr> 默认不是一条纯色线，而是 border:1px inset 画出来的 3D 效果，
+        不清掉的话你设的 background 只会填在边框内部，看起来又厚又脏 */
+  border: none;
+
+  /* ② 用 height + background 画线，粗细和颜色才能完全控制 */
+  height: 2px;
+  background: #dbc2c7;              /* 线的颜色：比侧边栏底色深一档的粉 */
+
+  /* ③ 阴影：X偏移 Y偏移 模糊半径 颜色
+        0 2px 4px = 不左右偏、往下 2px、边缘晕开 4px */
+  box-shadow: 0 3px 5px rgba(141, 88, 97, 0.15);
+
+  /* ④ hr 默认有 0.5em 的上下外边距，这里收一下 */
+  margin: 10px 0 0;
+  background: linear-gradient(
+  to right,
+  transparent 0%,
+  #e6cdd2 15%,
+  #e6cdd2 85%,
+  transparent 100%
+  );
+
+}
+
 .nav-item {
   /* 让 <a> 变成块级元素，占满整行（点击区域更大） */
   display: block;
@@ -111,8 +146,8 @@ async function onLogout() {
 /* 当前选中项样式 */
 /* 两个 router-link 都挂这个类，只是触发条件不同（精确 / 前缀） */
 .nav-item.is-on {
-  background: #eef2ff;
-  color: #2563eb;
+  background: #dee9fb;
+  color: #84a7f4;
   font-weight: 500;
 }
 /* 灰色+禁止光标，视觉效果，真正禁止加事件 */
@@ -133,7 +168,7 @@ async function onLogout() {
   /* 固定高度 */
   height: 56px;
   padding: 0 24px;
-  background: #fff;
+  background: #fcf1f1;
   border-bottom: 1px solid #e8e8ec;
   display: flex;
   /* 内部元素垂直居中8776890 */
@@ -143,7 +178,7 @@ async function onLogout() {
 }
 .hint {
   font-size: 13px;
-  color: #999;
+  color: #a2a1a1;
 }
 .user {
   display: flex;
@@ -169,5 +204,8 @@ async function onLogout() {
 }
 .content {
   padding: 24px;
+  height: 100%;
+  background: linear-gradient(to top,rgb(217, 243, 252),rgb(253, 220, 223));
+  /* background: linear-gradient(to top,rgb(253, 228, 231),rgb(209, 237, 248)); */
 }
 </style>

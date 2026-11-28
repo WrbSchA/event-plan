@@ -11,6 +11,9 @@ const EventDetailView = () => import('@/views/EventDetailView.vue')
 const PlansView = () => import('@/views/PlansView.vue')
 const PlanDetailView = () => import('@/views/PlanDetailView.vue')
 const CalendarView = () => import('@/views/CalendarView.vue')
+const SettingsView = () => import('@/views/SettingsView.vue')
+// 全部日程。列表页，不是一级入口，所以侧边栏里没有它
+const DayPlansView = () => import('@/views/DayPlansView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -32,6 +35,10 @@ const router = createRouter({
         // 日历。meta.menu 用自己的值 'calendar'，
         // 侧边栏靠它判断高亮，不用管 URL 长什么样
         { path: 'calendar', name: 'calendar', component: CalendarView, meta: { menu: 'calendar' } },
+        { path: 'settings', name: 'settings', component: SettingsView, meta: { menu: 'settings' } },
+        // 全部日程。meta.menu 用 'home'：
+        // 它属于"今天"这条线，停在 /day-plans 时侧边栏「今天」依然亮
+        { path: 'day-plans', name: 'day-plans', component: DayPlansView, meta: { menu: 'home' } },
         // 计划详情。meta.menu 还是 'plans'，
         // 这样停在 /plans/3 时侧边栏「计划」依然高亮
         {

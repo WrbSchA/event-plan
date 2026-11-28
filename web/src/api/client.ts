@@ -47,6 +47,8 @@ export const http = {
     client.post(url, data) as unknown as Promise<T>,
   patch: <T>(url: string, data?: unknown) =>
     client.patch(url, data) as unknown as Promise<T>,
+  put: <T>(url: string, data?: unknown) =>
+    client.put(url, data) as unknown as Promise<T>,
   delete: <T>(url: string) =>
     client.delete(url) as unknown as Promise<T>
 }

@@ -417,9 +417,10 @@ onMounted(async () => {
   margin-bottom: 20px;
 }
 .title {
-  font-size: 20px;
+  font-size: 25px;
   font-weight: 500;
   margin: 0;
+  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
 }
 .count {
   font-size: 13px;
@@ -427,7 +428,7 @@ onMounted(async () => {
 }
 .panel {
   background: #fff;
-  border: 1px solid #e8e8ec;
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
 }
@@ -448,7 +449,9 @@ onMounted(async () => {
 .rows {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  /* 12px 而不是 10px：阴影需要在缝隙里"呼吸"，
+     缝隙太窄时相邻两条的阴影会连成一片灰带，看起来就是"脏" */
+  gap: 12px;
 }
 .row {
   display: flex;
@@ -456,20 +459,43 @@ onMounted(async () => {
   gap: 24px;
   padding: 16px 20px;
   background: #fff;
-  border: 1px solid #e8e8ec;
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   /* ★ <article> 天生是普通文本容器，鼠标移上去是箭头，用户看不出这里能点
      cursor: pointer 才会变成"小手"，这是可点击卡片的最低成本提示 */
   cursor: pointer;
-  /* 只写 border-color / box-shadow，不写 all —— all 会把所有属性都做成动画，
-     包括布局属性，低端机上会掉帧 */
-  transition: border-color 0.15s, box-shadow 0.15s;
+  /* ★ 常态不投阴影：一屏 8~10 条，条条都有阴影的话，
+     每条都在"浮"，页面像蒙了一层噪点。
+     列表里靠边框区分就够，浮动留给悬停 */
+  box-shadow: none;
+  /* 只列要动的属性，不写 all —— all 会让布局属性也做动画，长列表滚动掉帧 */
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease;
 }
 /* hover 单独写一条规则，不挤在上面那条里：
    :hover 是"状态"，和基础样式混在一起会导致"移出鼠标后样式回不去"的错觉 */
 .row:hover {
-  border-color: #c7d2fe;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+  /* 深蓝：和"常态天蓝"拉开明度差，一眼看出"这条被指到了" */
+  border-color: var(--card-border-hover);
+  box-shadow: var(--shadow-hover);
+  /* 上浮 2px：配合阴影变大，才有"拿起来"的错觉。
+     只改阴影不位移的话，看起来像阴影突然加重 */
+  transform: translateY(var(--raise));
+}
+/* 按下：位移归零、阴影收小。这一步是"手感"的关键——
+   没有 :active，点击就像点在图片上，没有反馈 */
+.row:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-active);
+}
+/* 键盘 Tab 聚焦时也给出同样的提示：
+   只用鼠标做悬停反馈，键盘用户会彻底失去"我在哪"的信息 */
+.row:focus-visible {
+  outline: none;
+  border-color: var(--card-border-hover);
+  box-shadow: var(--card-ring);
 }
 .row-main {
   /* ★ 少了这一行，长文本会把整个卡片撑破，省略号永远不生效
@@ -517,7 +543,9 @@ onMounted(async () => {
   align-items: flex-end;
   gap: 4px;
   font-size: 12px;
-  color: #999;
+  color: #000000;
+  background: #ffffe3;
+  height: 20px;
 }
 .cat {
   background: #f2f3f5;

@@ -23,6 +23,7 @@ model User {
   events Event[]
   plans  Plan[]
   tags   Tag[]
+  dayPlans DayPlan[]
 
   @@map("users")
 }
@@ -98,4 +99,32 @@ model PlanStep {
 
   @@index([planId, sortOrder])
   @@map("plan_steps")
+}
+
+model DayPlan {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  planDate  DateTime @map("plan_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items DayPlanItem[]
+
+  @@unique([userId, planDate])
+  @@map("day_plans")
+}
+
+model DayPlanItem {
+  id        Int    @id @default(autoincrement())
+  dayPlanId Int    @map("day_plan_id")
+  startTime String @map("start_time") @db.VarChar(5)
+  endTime   String @map("end_time") @db.VarChar(5)
+  content   String @db.VarChar(200)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  dayPlan DayPlan @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
+
+  @@index([dayPlanId, sortOrder])
+  @@map("day_plan_items")
 }

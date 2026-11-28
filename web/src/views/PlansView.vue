@@ -57,15 +57,15 @@
             >
               {{ PLAN_STATUS[p.status].label }}
             </span>
+            <!-- 日期挪到卡片右上角：margin-left:auto 是把自己推到这一行最右边的开关 -->
+            <span v-if="p.startDate || p.dueDate" class="card-date">
+              {{ p.startDate || '未定' }} → {{ p.dueDate || '未定' }}
+            </span>
           </div>
 
           <p v-if="p.description" class="card-desc">{{ p.description }}</p>
 
           <div class="card-meta">
-            <!-- 日期可能为空，所以整块用 v-if 包住 -->
-            <span v-if="p.startDate || p.dueDate" class="dates">
-              {{ p.startDate || '未定' }} → {{ p.dueDate || '未定' }}
-            </span>
             <!-- ★ 逾期判断：'YYYY-MM-DD' 字符串可以直接比大小
                  不需要 new Date()，因为 ISO 日期格式的字典序 = 时间序 -->
             <span v-if="isOverdue(p)" class="overdue">已逾期</span>
@@ -230,6 +230,7 @@ watch(
   font-size: 20px;
   font-weight: 500;
   margin: 0;
+  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
 }
 .count {
   font-size: 13px;
@@ -240,7 +241,7 @@ watch(
 }
 .panel {
   background: #fff;
-  border: 1px solid #e8e8ec;
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
 }
@@ -261,21 +262,38 @@ watch(
 .cards {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  /* 和事件页保持一致：12px，给阴影留出缝隙 */
+  gap: 12px;
 }
 .card {
-  background: #fff;
-  border: 1px solid #e8e8ec;
+  background: #ffffff;
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 16px 20px;
   /* ★ 不写 cursor，鼠标还是箭头，用户不知道这卡片能点 */
   cursor: pointer;
-  /* 只列要动的两个属性。写 all 会让布局属性也做动画，长列表滚动掉帧 */
-  transition: border-color 0.15s, box-shadow 0.15s;
+  /* 常态不投阴影：列表密度高，条条都浮会变成视觉噪音 */
+  box-shadow: none;
+  /* 只列要动的属性。写 all 会让布局属性也做动画，长列表滚动掉帧 */
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease;
 }
 .card:hover {
-  border-color: #c7d2fe;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+  border-color: var(--card-border-hover);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(var(--raise));
+}
+/* 按下时收回位移、阴影变小，点击才有"按到"的手感 */
+.card:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-active);
+}
+.card:focus-visible {
+  outline: none;
+  border-color: var(--card-border-hover);
+  box-shadow: var(--card-ring);
 }
 .card-head {
   display: flex;
@@ -292,6 +310,18 @@ watch(
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 卡片右上角的日期：
+   margin-left:auto 在 flex 里的作用是"吃掉左边剩下的所有空间"，
+   于是它被推到这一行的最右侧，标题和胶囊往左靠 */
+.card-date {
+  margin-left: auto;
+  flex-shrink: 0;        /* 标题超长时，被压缩的是标题，日期宽度不变 */
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a1a1a;        /* 黑色，和下面 .card-meta 的 #999 拉开层次 */
+  letter-spacing: 0.2px;
+  background: #fefed8;
 }
 .pill {
   /* flex-shrink: 0 让胶囊不被压缩，缩的只可能是标题 */
