@@ -314,7 +314,7 @@ async function onDelete() {
   gap: 8px;
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
@@ -330,7 +330,7 @@ async function onDelete() {
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 .detail {
@@ -352,8 +352,8 @@ async function onDelete() {
 .pill-btn {
   /* 用 button 重置样式：默认有边框和背景，先清掉 */
   border: 1px solid var(--card-border);
-  background: #fff;
-  color: #999;
+  background: var(--surface);
+  color: var(--ink-3);
   font-size: 12px;
   padding: 2px 12px;
   border-radius: 12px;
@@ -361,8 +361,8 @@ async function onDelete() {
   transition: border-color 0.15s, color 0.15s;
 }
 .pill-btn:hover {
-  border-color: #c7d2fe;
-  color: #2563eb;
+  border-color: var(--beige);
+  color: var(--ink);
 }
 /* 当前状态：颜色由 inline style 给，这里只管形状 */
 .pill-btn.on {
@@ -375,11 +375,11 @@ async function onDelete() {
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   margin-bottom: 10px;
 }
 .overdue {
-  color: #d4537e;
+  color: var(--danger);
 }
 .bar {
   margin-bottom: 16px;
@@ -387,7 +387,7 @@ async function onDelete() {
 .desc {
   font-size: 14px;
   line-height: 1.9;
-  color: #333;
+  color: var(--ink);
   margin: 0 0 24px;
   /* pre-wrap 保留用户输入的换行，否则多段描述会挤成一行 */
   white-space: pre-wrap;
@@ -398,7 +398,7 @@ async function onDelete() {
   align-items: baseline;
   gap: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #f0f0f3;
+  border-bottom: 1px solid var(--hairline);
   margin-bottom: 12px;
 }
 .steps-title {
@@ -407,11 +407,11 @@ async function onDelete() {
 }
 .steps-hint {
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
 }
 .steps-empty {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 .steps {
@@ -428,14 +428,14 @@ async function onDelete() {
 .step-text {
   font-size: 14px;
   line-height: 1.6;
-  color: #333;
+  color: var(--ink);
   /* 长内容要能换行 */
   word-break: break-word;
   transition: color 0.15s;
 }
 /* ★ 勾掉之后：灰字 + 划线，一眼能看出做完了 */
 .step.done .step-text {
-  color: #b8b8bd;
+  color: var(--ink-3);
   text-decoration: line-through;
 }
 .add-row {

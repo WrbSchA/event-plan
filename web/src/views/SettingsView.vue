@@ -339,12 +339,12 @@ async function onLogout() {
 }
 .sub {
   font-size: 13px;
-  color: #8a8a90;
+  color: var(--ink-3);
 }
 
 /* 白卡。和日历页 .panel 保持一致：白底 + 12px 圆角 + 双层阴影 */
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 20px 24px;
@@ -359,12 +359,12 @@ async function onLogout() {
 .block-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink);
   margin: 0 0 4px;
 }
 .block-desc {
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 
@@ -377,7 +377,7 @@ async function onLogout() {
 /* 邮箱下面那行说明 */
 .tip {
   font-size: 12px;
-  color: #a8a8b0;
+  color: var(--ink-3);
   margin: 4px 0 0;
   line-height: 1.4;
 }
@@ -386,7 +386,7 @@ async function onLogout() {
    ★ 必须用 :deep()：.el-input__wrapper 是 Element Plus 组件内部的类，
      在 scoped 样式下直接写选不中 */
 .panel :deep(.el-input.is-disabled .el-input__wrapper) {
-  background-color: #f7f8fa;
+  background-color: rgba(50, 50, 50, 0.04);
   box-shadow: none;
 }
 </style>

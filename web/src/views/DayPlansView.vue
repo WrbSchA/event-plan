@@ -205,7 +205,7 @@ watch(
   /* 半透明白：背景是粉蓝渐变，纯白会显得太亮、边缘太硬 */
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid var(--card-border);
-  color: #555;
+  color: var(--ink-2);
   /* <a> 默认带下划线，必须清掉 */
   text-decoration: none;
   font-size: 16px;
@@ -217,8 +217,8 @@ watch(
     color 0.15s;
 }
 .back:hover {
-  background: #fff;
-  color: #2563eb;
+  background: var(--surface);
+  color: var(--ink);
 }
 .title {
   font-size: 20px;
@@ -228,10 +228,10 @@ watch(
 }
 .count {
   font-size: 13px;
-  color: #8a8a90;
+  color: var(--ink-3);
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 20px 24px;
@@ -248,7 +248,7 @@ watch(
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 
@@ -259,7 +259,7 @@ watch(
   gap: 14px;
 }
 .card {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 14px 16px;
@@ -293,20 +293,20 @@ watch(
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink);
   /* 等宽数字：几个日期并排时位数对齐，不会"11 比 9 宽" */
   font-variant-numeric: tabular-nums;
 }
 .pill {
   font-size: 11px;
-  color: #2563eb;
-  background: #eef2ff;
+  color: var(--ink);
+  background: var(--beige-soft);
   border-radius: 999px;
   padding: 1px 8px;
 }
 .card-meta {
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   margin: 6px 0 10px;
 }
 .card-foot {

@@ -289,7 +289,7 @@ watch(
   text-align: center;
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 16px;
@@ -319,7 +319,7 @@ watch(
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 .weekdays {
@@ -331,7 +331,7 @@ watch(
 }
 .weekdays span {
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   text-align: center;
   padding: 4px 0;
 }
@@ -340,14 +340,14 @@ watch(
   grid-template-columns: repeat(7, 1fr);
   /* 列之间留 1px，靠背景色透出来当分割线，比给每个格子加 border 干净 */
   gap: 1px;
-  background: #f0f0f3;
+  background: var(--hairline);
   border: 1px solid var(--card-border);
   border-radius: 8px;
   overflow: hidden;
   min-width: 640px;
 }
 .cell {
-  background: #fff;
+  background: var(--surface);
   padding: 6px;
   /* 不写的话鼠标是箭头，用户不知道格子能点 */
   cursor: pointer;
@@ -356,18 +356,20 @@ watch(
   min-width: 0;
 }
 .cell:hover {
-  background: #fafaff;
+  /* 浅到几乎看不出的灰：日历格子本来就密，
+     hover 一重就会变成"一格一格在闪" */
+  background: rgba(50, 50, 50, 0.035);
 }
 /* 非本月：整个格子压暗，一眼能区分 */
 .cell.out {
-  background: #fff9f2;
+  background: rgba(50, 50, 50, 0.02);
 }
 .cell.out .day {
-  color: #c8c8cd;
+  color: rgba(50, 50, 50, 0.25);
 }
 /* 今天：日期数字变成蓝底圆点 */
 .cell.today .day {
-  background: #2563eb;
+  background: var(--ink);
   color: #fff;
   border-radius: 50%;
   width: 20px;
@@ -378,7 +380,7 @@ watch(
 }
 .day {
   font-size: 12px;
-  color: #666;
+  color: var(--ink-2);
   display: inline-block;
   margin-bottom: 4px;
 }
@@ -392,10 +394,10 @@ watch(
   font-size: 11px;
   line-height: 1.5;
   padding: 1px 5px;
-  background: #f7f8fa;
-  border-left: 2px solid #2563eb;
+  background: rgba(50, 50, 50, 0.04);
+  border-left: 2px solid var(--ink);
   border-radius: 3px;
-  color: #444;
+  color: var(--ink-2);
   /* 三件套：长标题出省略号，不换行不撑破格子 */
   white-space: nowrap;
   overflow: hidden;
@@ -403,15 +405,15 @@ watch(
   transition: background 0.15s;
 }
 .item:hover {
-  background: #eef2ff;
+  background: var(--beige-soft);
 }
 /* 「+N 更多」：从"灰色小字"改成"可点的蓝色链接"。
-   原来它是 #999 的静态文字，看起来只是计数，
+   原来它是 var(--ink-3) 的静态文字，看起来只是计数，
    但点下去会跳当天列表——视觉和行为的承诺不一致，用户会觉得莫名其妙。
    现在：蓝色 + hover 底色 + 下划线，一眼就知道能点 */
 .more {
   font-size: 11px;
-  color: #2563eb;
+  color: var(--ink);
   padding: 1px 6px;
   margin-top: 1px;
   text-align: left;
@@ -423,7 +425,7 @@ watch(
   transition: background 0.15s;
 }
 .more:hover {
-  background: #eef2ff;
+  background: var(--beige-soft);
   text-decoration: underline;
 }
 </style>

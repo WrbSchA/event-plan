@@ -1,7 +1,10 @@
 <template>
   <section>
-    <!-- ① 问候 + 名言：独立于白纸之外，直接浮在粉蓝渐变上 -->
+    <!-- ① 问候 + 名言：直接写在米色纸上，不套卡片 -->
     <header class="hello">
+      <!-- 日期挪到问候语前面：它是一行"时间戳"，
+           读的时候应该是"先定位到今天，再说下午好" -->
+      <span class="today">{{ todayLabel }}</span>
       <div class="hello-left">
         <!-- 问候语单独用一个 span：它要比昵称大一号，
              所以不能整个 <h2> 一起改字号（那样昵称也会跟着变大） -->
@@ -11,14 +14,11 @@
         <!-- 名言：按"一年中的第几天"取模，同一天刷新不会变 -->
         <p class="quote">{{ quote }}</p>
       </div>
-      <span class="today">{{ todayLabel }}</span>
     </header>
 
-    <!-- ★ 一整块白底画布：统计和所有卡片都在这同一张"纸"上。
-         高度由内容撑开（不写 height），内容多了它自己变高；
-         里面每张卡仍保留自己的边框 —— 这叫"纸 + 便签"，
-         不是"盒子套盒子" -->
-    <div class="canvas">
+    <!-- ★ 内容容器：只负责把 loading / 出错 / 正常三种状态包在一起。
+         米色主题下页面本身就是"纸"，不再需要一层白底画布 -->
+    <div>
       <div v-if="loading" class="panel">
         <el-skeleton :rows="6" animated />
       </div>
@@ -34,12 +34,12 @@
         <div class="stats">
           <div class="stat">
             <span class="stat-label">今日安排</span>
-            <span class="stat-num is-today">{{ items.length }}</span>
+            <span class="stat-num">{{ items.length }}</span>
             <span class="stat-unit">件事项</span>
           </div>
           <div class="stat">
             <span class="stat-label">已完成</span>
-            <span class="stat-num is-done">{{ doneCount }}</span>
+            <span class="stat-num">{{ doneCount }}</span>
             <span class="stat-unit">件事项</span>
           </div>
           <div class="stat">
@@ -49,75 +49,140 @@
           </div>
         </div>
 
-        <!-- ③ 左：今日日程 / 右：今日事件 + 计划进度（竖着叠） -->
+        <!-- ③ 主体：左边一大列（今日日程 + 下面并排的今日事件/计划进度），
+             右边一窄列（最近记录 + 即将到期） -->
         <div class="grid-main">
-          <!-- panel-fill：让这张卡和右列两张卡的总高度对齐，
-               并且让里面的虚线框吃掉多出来的高度 -->
-          <div class="panel panel-fill">
-            <div class="card-head">
-              <span class="card-title">今日日程</span>
-              <router-link class="more" to="/day-plans">全部 →</router-link>
-            </div>
+          <!-- 左列：上下两段，上面是今日日程，下面是并排的两张卡 -->
+          <div class="col-main">
+            <!-- panel-fill：让"点这里排一张"的虚线框吃掉卡片多出来的高度 -->
+            <div class="panel panel-fill panel-sched">
+              <div class="card-head">
+                <span class="card-title">今日日程</span>
+                <router-link class="more" to="/day-plans">全部 →</router-link>
+              </div>
 
-            <div class="card-tools">
-              <el-button link type="primary" @click="dialogVisible = true">
-                {{ items.length ? '编辑日程' : '+ 添加日程' }}
-              </el-button>
-            </div>
+              <div class="card-tools">
+                <el-button link type="primary" @click="dialogVisible = true">
+                  {{ items.length ? '编辑日程' : '+ 添加日程' }}
+                </el-button>
+              </div>
 
-            <div v-if="!items.length" class="sheet-empty" @click="dialogVisible = true">
-              <span class="empty-plus">+</span>
-              <span>今天还没有安排，点这里排一张</span>
-            </div>
+              <div v-if="!items.length" class="sheet-empty" @click="dialogVisible = true">
+                <span class="empty-plus">+</span>
+                <span>今天还没有安排，点这里排一张</span>
+              </div>
 
-            <ul v-else class="sched">
-              <li
-                v-for="it in items"
-                :key="it.id"
-                class="sched-row"
-                :class="{ 'is-done': it.isDone }"
-              >
-                <!-- 勾选圆框：只改"完成"这个状态，不打开弹窗 -->
-                <button
-                  type="button"
-                  class="tick"
-                  :class="{ on: it.isDone }"
-                  :aria-pressed="it.isDone"
-                  :aria-label="it.isDone ? '标记为未完成' : '标记为已完成'"
-                  @click="toggleItem(it)"
+              <ul v-else class="sched">
+                <li
+                  v-for="it in items"
+                  :key="it.id"
+                  class="sched-row"
+                  :class="{ 'is-done': it.isDone }"
                 >
-                  <span v-if="it.isDone">✓</span>
-                </button>
+                  <!-- 勾选圆框：只改"完成"这个状态，不打开弹窗 -->
+                  <button
+                    type="button"
+                    class="tick"
+                    :class="{ on: it.isDone }"
+                    :aria-pressed="it.isDone"
+                    :aria-label="it.isDone ? '标记为未完成' : '标记为已完成'"
+                    @click="toggleItem(it)"
+                  >
+                    <span v-if="it.isDone">✓</span>
+                  </button>
 
-                <span class="sched-time">{{ it.startTime }}–{{ it.endTime }}</span>
-                <!-- 点文字才进编辑：整行可点的话，勾选会变得很难点中 -->
-                <span class="sched-text" @click="dialogVisible = true">{{ it.content }}</span>
-              </li>
-            </ul>
+                  <span class="sched-time">{{ it.startTime }}–{{ it.endTime }}</span>
+                  <!-- 点文字才进编辑：整行可点的话，勾选会变得很难点中 -->
+                  <span class="sched-text" @click="dialogVisible = true">{{ it.content }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- 下半：两张卡并排。.grid-sub 是独立的一层 grid，
+                 所以它和上面那张今日日程之间用 gap 分隔，不会被挤成一列 -->
+            <div class="grid-sub">
+              <div class="panel">
+                <div class="card-head">
+                  <span class="card-title">今日事件</span>
+                  <router-link class="more" to="/events">全部 →</router-link>
+                </div>
+
+                <p v-if="!todayEvents.length" class="none">
+                  快去
+                  <router-link class="inline-link" to="/events">事件页</router-link>
+                  添加今日发生事件吧
+                </p>
+                <ul v-else class="list">
+                  <li
+                    v-for="e in todayEvents"
+                    :key="e.id"
+                    class="row"
+                    @click="router.push(`/events/${e.id}`)"
+                  >
+                    <span class="time">{{ timeOf(e.happenedAt) }}</span>
+                    <span class="dot" :style="{ background: e.tags[0]?.color ?? '#c8c8cd' }" />
+                    <span class="text">{{ e.title }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="panel">
+                <div class="card-head">
+                  <span class="card-title">计划进度</span>
+                  <router-link class="more" to="/plans">全部 →</router-link>
+                </div>
+
+                <p v-if="!coveringPlans.length" class="none">
+                  今天没有正在推进的计划
+                </p>
+                <div v-else class="plan-list">
+                  <div
+                    v-for="p in coveringPlans"
+                    :key="p.id"
+                    class="plan-row"
+                    @click="router.push(`/plans/${p.id}`)"
+                  >
+                    <div class="plan-line">
+                      <span class="plan-name">{{ p.title }}</span>
+                      <span class="plan-count">{{ p.doneCount }}/{{ p.stepCount }}</span>
+                    </div>
+                    <el-progress
+                      :percentage="percent(p)"
+                      :stroke-width="6"
+                      :show-text="false"
+                      color="#323232"
+                    />
+                  </div>
+                </div>
+
+                <!-- 被"涵盖今天"这个条件筛掉的那部分，要有一句话交代，
+                     否则用户会以为计划丢了 -->
+                <p v-if="unscheduledCount" class="hint-line">
+                  另有 {{ unscheduledCount }} 个计划未设定日期
+                  <router-link class="inline-link" to="/plans">去补日期 →</router-link>
+                </p>
+              </div>
+            </div>
           </div>
 
-          <!-- 右列：两块竖着叠，所以外面套一个 stack；
-               grid 的 align-items: start 只对齐"列"，列内部要用自己的 gap -->
+          <!-- 右列：两块竖着叠。
+               grid 的 gap 只管"列与列"，列内部要用自己的 gap -->
           <div class="stack">
             <div class="panel">
               <div class="card-head">
-                <span class="card-title">今日事件</span>
-                <router-link class="more" to="/events">全部 →</router-link>
+                <span class="card-title">最近记录</span>
+                <span class="col-count">近 7 天</span>
               </div>
 
-              <p v-if="!todayEvents.length" class="none">
-                快去
-                <router-link class="inline-link" to="/events">事件页</router-link>
-                添加今日发生事件吧
-              </p>
+              <p v-if="!recentEvents.length" class="none">最近 7 天还没有记录</p>
               <ul v-else class="list">
                 <li
-                  v-for="e in todayEvents"
+                  v-for="e in recentEvents"
                   :key="e.id"
                   class="row"
                   @click="router.push(`/events/${e.id}`)"
                 >
-                  <span class="time">{{ timeOf(e.happenedAt) }}</span>
+                  <span class="recent-date">{{ shortDate(e.happenedAt) }}</span>
                   <span class="dot" :style="{ background: e.tags[0]?.color ?? '#c8c8cd' }" />
                   <span class="text">{{ e.title }}</span>
                 </li>
@@ -126,84 +191,23 @@
 
             <div class="panel">
               <div class="card-head">
-                <span class="card-title">计划进度</span>
-                <router-link class="more" to="/plans">全部 →</router-link>
+                <span class="card-title">即将到期</span>
+                <span class="col-count">7 天内</span>
               </div>
 
-              <p v-if="!coveringPlans.length" class="none">
-                今天没有正在推进的计划
-              </p>
-              <div v-else class="plan-list">
-                <div
-                  v-for="p in coveringPlans"
+              <p v-if="!expiringPlans.length" class="none">近 7 天没有到期的计划</p>
+              <ul v-else class="list">
+                <li
+                  v-for="p in expiringPlans"
                   :key="p.id"
-                  class="plan-row"
+                  class="row"
                   @click="router.push(`/plans/${p.id}`)"
                 >
-                  <div class="plan-line">
-                    <span class="plan-name">{{ p.title }}</span>
-                    <span class="plan-count">{{ p.doneCount }}/{{ p.stepCount }}</span>
-                  </div>
-                  <el-progress
-                    :percentage="percent(p)"
-                    :stroke-width="6"
-                    :show-text="false"
-                    color="#2563eb"
-                  />
-                </div>
-              </div>
-
-              <!-- 被"涵盖今天"这个条件筛掉的那部分，要有一句话交代，
-                   否则用户会以为计划丢了 -->
-              <p v-if="unscheduledCount" class="hint-line">
-                另有 {{ unscheduledCount }} 个计划未设定日期
-                <router-link class="inline-link" to="/plans">去补日期 →</router-link>
-              </p>
+                  <span class="text">{{ p.title }}</span>
+                  <span class="due" :class="{ over: isOverdue(p) }">{{ dueLabel(p) }}</span>
+                </li>
+              </ul>
             </div>
-          </div>
-        </div>
-
-        <!-- ④ 左：最近记录 / 右：即将到期 -->
-        <div class="grid-main">
-          <div class="panel">
-            <div class="card-head">
-              <span class="card-title">最近记录</span>
-              <span class="col-count">近 7 天</span>
-            </div>
-
-            <p v-if="!recentEvents.length" class="none">最近 7 天还没有记录</p>
-            <ul v-else class="list">
-              <li
-                v-for="e in recentEvents"
-                :key="e.id"
-                class="row"
-                @click="router.push(`/events/${e.id}`)"
-              >
-                <span class="recent-date">{{ shortDate(e.happenedAt) }}</span>
-                <span class="dot" :style="{ background: e.tags[0]?.color ?? '#c8c8cd' }" />
-                <span class="text">{{ e.title }}</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="panel">
-            <div class="card-head">
-              <span class="card-title">即将到期</span>
-              <span class="col-count">7 天内</span>
-            </div>
-
-            <p v-if="!expiringPlans.length" class="none">近 7 天没有到期的计划</p>
-            <ul v-else class="list">
-              <li
-                v-for="p in expiringPlans"
-                :key="p.id"
-                class="row"
-                @click="router.push(`/plans/${p.id}`)"
-              >
-                <span class="text">{{ p.title }}</span>
-                <span class="due" :class="{ over: isOverdue(p) }">{{ dueLabel(p) }}</span>
-              </li>
-            </ul>
           </div>
         </div>
       </template>
@@ -442,15 +446,14 @@ watch(
 
 <style scoped>
 /* ── 问候区 ── */
-/* 问候区：在白纸外面，直接浮在渐变上，所以一张卡片的属性都不写
-   （白底 / 圆角 / 边框 / 阴影全无） */
+/* 问候区：不属于任何卡片，是纸上的"页眉文字"，
+   所以白底 / 圆角 / 边框 / 阴影一个都不写 */
 .hello {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  /* 日期药丸要和"问候 + 名言"这两行整体垂直居中，
+     所以是 center 而不是 flex-start（后者会让药丸贴着第一行顶部） */
+  align-items: center;
   gap: 16px;
-  /* 20px：和下面那张白纸之间的距离。白纸自己有边框和阴影，
-     这里再大就会显得两块不相干 */
   margin-bottom: 20px;
 }
 .hello-left {
@@ -464,11 +467,9 @@ watch(
      写死 20px 的话，大的那部分会顶破行盒、和下面的名言贴在一起 */
   line-height: 1.3;
   margin: 0 0 4px;
-  color: #2b2b33;
-  /* 原来这里是暗红色 rgba(67,2,2,.18)：那是配粉蓝渐变底的，
-     现在底色换成纯白，暖红阴影会在字下面留一圈"脏印"，
-     所以换成中性的蓝灰——在纯白上只留一点厚度，不发黄不发红 */
-  text-shadow: 0 2px 4px rgba(60, 80, 110, 0.16);
+  color: var(--ink);
+  /* 字阴影去掉了：米色纸本身没有"光"，字再带阴影就像贴上去的。
+     这套配色靠字重和字号拉层次，不靠投影 */
 }
 /* 只放大"早上好/下午好/晚上好"这三个字，
    昵称仍是 20px —— 一大一小形成主次，比整行一样粗更有层次 */
@@ -481,64 +482,48 @@ watch(
 /* 名言是装饰，字号必须小于标题，颜色要退到次要层级 */
 .quote {
   font-size: 13px;
-  color: #6b6b78;
+  color: var(--ink-2);
   margin: 0;
-}
-.hr{
-  color:#2563eb;
 }
 .today {
   flex-shrink: 0;
   font-size: 12px;
-  color: #4d0505;
-  background: #fffdf1;
-  border: 1px solid #e8d7b0;
+  color: var(--ink);
+  /* 米色小药丸：用主色本身做底色，比"白底 + 彩色边框"更贴这套配色 */
+  background: var(--beige);
   border-radius: 999px;
-  padding: 3px 10px;
-  text-shadow: 0 2px 3px rgba(74, 1, 1, 0.2);
-}
-
-/* ── 大白底画布 ──
-   一整块包住所有内容；不写 height，高度由内容撑开。
-   ★ 为什么给边框而不是纯白块：背景是粉蓝渐变，
-     纯白块和背景之间没有"边界"，看起来像页面变色而不是一张纸 */
-.canvas {
-  /* 纯白底。高度由内容撑开（不写 height），
-     内容多了它自己变长 */
-  background: #fff;
-  border: 1px solid var(--card-border);
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: var(--shadow-card);
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── 卡片 ── */
 .panel {
-  /* 底色 #fffefb：比纯白暖一点点，几乎看不出黄。
-     卡片现在没有边框，所以底色和画布的 #fff 之间只差这一丝暖调，
-     分界主要靠下面那层柔和投影——这也是为什么影子不能太重：
-     太重会像一圈脏边，太轻卡片就"浮不起来" */
-  background: #fffefb;
-  /* 没有 border 了：卡片和背景的分界交给下面的柔和投影。
-     好处是卡片边缘不再有"画出来的一圈线"，
-     在淡黄 / 白色这种低对比配色里，实线边框会显得生硬 */
+  /* 卡片比纸再亮一档：米色纸 #F7F2ED 上放 #FCFAF8 的卡，
+     差异很小但足够"浮起来"，这是这套双色配色唯一的层次手段。
+     没有边框，全靠底色差 + 下面那层柔和投影 */
+  background: var(--surface);
   border-radius: 12px;
   /* 22/24 比原来的 18/20 松一档：卡片之间有 24px 空隙，
      卡片内部再挤着，整页会显得"框多内容少" */
   padding: 22px 24px;
   /* ★ 让每张卡都"长一点"。不写 height 只写 min-height：
-     写死 height 的话，日程条目一多内容就会被裁掉。
-     注意项目里没有全局 box-sizing:border-box，
-     所以这个 150px 是"内容区"高度，实际卡片 ≈ 150 + 44 = 194px
-     （没有边框，所以比之前少 2px） */
+     写死 height 的话，日程条目一多内容就会被裁掉 */
   min-height: 150px;
-  /* ★ 去掉实线边框，改用柔和投影分层。
-     没有边框之后，卡片和背景的分界只剩"底色差 + 影子"，
-     所以影子必须够柔（低透明度 + 大模糊），硬一点就会比边框还重 */
   box-shadow: var(--shadow-soft);
 }
 
-/* 左列那张卡：拉伸到与右列两张卡的总高一致 */
+/* 今日日程：比别的卡高一大截。
+   它是整页的主体（今天怎么过），而"最近记录/即将到期"只是两条便签，
+   两者同高的话，视线会被平均分配 */
+.panel-sched {
+  min-height: 240px;
+}
+/* 右列两张便签：压扁。
+   ★ 只覆盖 min-height，不动 .panel 本身的 150px —— 那个值还管着
+     今日事件 / 计划进度那两张卡 */
+.stack .panel {
+  min-height: 108px;
+}
 .panel-fill {
   display: flex;
   flex-direction: column;
@@ -559,24 +544,21 @@ watch(
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 
-/* ── 统计：不再是卡片，只是画布上的三列文字 ── */
+/* ── 统计：不是卡片，只是纸上的三列文字 ── */
 .stats {
   display: grid;
   /* repeat(3, 1fr) 而不是 auto-fit：这里固定就是三块，
      窄屏用下面的媒体查询改成 1 列 */
   grid-template-columns: repeat(3, 1fr);
-  /* 24px：三块之间现在没有边框分隔，全靠间距区分，
-     间距太小会连成一片 */
+  /* 28px：三块之间没有边框分隔，全靠间距区分 */
   gap: 28px;
-  /* 36px：和下面第一张卡片拉开距离。24px 时统计行看着像"第一张卡的一部分"，
-     拉开之后才读成"概览 + 内容"两层 */
+  /* 36px：和下面第一张卡片拉开距离，才读成"概览 + 内容"两层 */
   margin-bottom: 36px;
-  /* 上内边距 14px：让这行文字离画布顶边远一点，
-     和 24px 的画布内边距叠起来 ≈ 38px */
+  /* 上内边距 14px：让这行文字离问候语远一点 */
   padding: 14px 0 6px;
 }
 .stat {
@@ -592,45 +574,55 @@ watch(
    标题和单位同字号同颜色，把数字夹在中间，视线会先落在数字上 */
 .stat-label {
   font-size: 14px;
-  color: #8a8a94;
+  color: var(--ink-2);
 }
 .stat-num {
   /* 34px：原来 28px，在三段式里偏小（上下都被小字夹着，数字撑不起中心） */
   font-size: 34px;
   font-weight: 600;
   line-height: 1.15;
-  color: #1a1a1a;
+  color: var(--ink);
   /* 等宽数字：1 和 11 宽度一样，数字变化时不会左右跳 */
   font-variant-numeric: tabular-nums;
 }
-/* 今日安排：蓝。用主题色，和"今天"这条线呼应 */
-.stat-num.is-today {
-  color: #2563eb;
-}
-/* 已完成：绿。整个站点里绿色只表示"达成"，别用在别处 */
-.stat-num.is-done {
-  color: #1d7a3e;
-}
+/* 三个数字现在同色。
+   双色体系里没有"第三个颜色"可以标记"已完成"，
+   而且数字本身有标签（已完成 / 进行中），不需要靠颜色区分 */
 .stat-unit {
   font-size: 14px;
-  color: #8a8a94;
+  color: var(--ink-2);
 }
 
-/* ── 双列区 ── */
+/* ── 主体栅格：左 2 份 / 右 1 份 ──
+   左边要装"一张宽卡 + 下面两张并排"，右边只装两张窄卡，
+   所以比例给 2:1，而不是原来那种两块差不多的 3:2 */
 .grid-main {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: 2fr 1fr;
   /* 24px：卡片之间要"隔得更开"。12~16px 时两块看着像同一组的上下半，
      24px 才读成"两块独立的内容" */
   gap: 24px;
-  margin-bottom: 24px;
-  /* ★ stretch（默认值）而不是 start：左列的卡片会被拉到和右列一样高。
-     之前写的 start 让每张卡只按自己的内容高度显示，所以左边总是矮一截 */
-  align-items: stretch;
+  /* 列之间按自身内容高度排，不互相拉扯 */
+  align-items: start;
 }
-/* 画布里最后一行不再留底边距，否则会和画布底部内边距叠成一大块空白 */
-.canvas > .grid-main:last-child {
+/* 主区最后一行不再留底边距 */
+.grid-main:last-child {
   margin-bottom: 0;
+}
+/* 左列：里面再分成上下两段（今日日程 / 两张小卡） */
+.col-main {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+/* 左列的下半段：今日事件 + 计划进度并排。
+   ★ 这是独立的一层 grid：如果直接把两张卡塞进 .col-main，
+     它们会变成上下两行，而不是左右并排 */
+.grid-sub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: stretch;
 }
 /* 右列竖着叠两张卡：grid 的 gap 只管"列与列"，
    列内部要用自己的 gap 控制上下间距 */
@@ -640,7 +632,9 @@ watch(
   align-content: start;
 }
 @media (max-width: 1000px) {
-  .grid-main {
+  /* 窄屏：两列变一列，并排的小卡也叠起来 */
+  .grid-main,
+  .grid-sub {
     grid-template-columns: 1fr;
   }
   .stats {
@@ -656,29 +650,32 @@ watch(
   gap: 10px;
   /* 10px：标题变大后，8px 会让文字和下面那条发丝线挤在一起 */
   padding-bottom: 10px;
-  border-bottom: 1px solid #f3eff1;
+  border-bottom: 1px solid var(--hairline);
 }
 .card-title {
-  /* 16px / 600：原来 14px / 500 在淡黄卡片上偏轻，
+  /* 16px / 600：原来 14px / 500 在卡片上偏轻，
      和下面 13px 的正文差得太少，标题读起来像"加粗的正文"。
      16px 和正文拉开 3px、字重多一档，才形成"标题—内容"的层级 */
   font-size: 16px;
   font-weight: 600;
-  color: #2b2b33;
+  color: var(--ink);
   /* 字号变大后行高会被压，给一点行高防止和下面的分隔线贴太近 */
   line-height: 1.4;
 }
 .more {
   font-size: 12px;
-  color: #2563eb;
-  text-decoration: none;
+  color: var(--ink);
+  /* ★ 链接必须有下划线：整套配色只有两个颜色，
+     再用颜色区分"能不能点"已经没空间了，只能靠下划线 */
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .more:hover {
-  text-decoration: underline;
+  color: var(--ink-2);
 }
 .col-count {
   font-size: 12px;
-  color: #9a9aa4;
+  color: var(--ink-3);
 }
 /* 标题下面那行小操作 */
 .card-tools {
@@ -710,9 +707,9 @@ watch(
   height: 18px;
   padding: 0;
   border-radius: 50%;
-  border: 1.5px solid #c9c9d2;
+  border: 1.5px solid rgba(50, 50, 50, 0.28);
   background: #fff;
-  color: #fff;
+  color: #fcfaf8;
   font-size: 11px;
   line-height: 1;
   display: inline-flex;
@@ -724,25 +721,27 @@ watch(
     border-color 0.15s;
 }
 .tick:hover {
-  border-color: #2563eb;
+  border-color: var(--ink);
 }
+/* 勾上 = 深灰实心 + 米白对勾。
+   这是整页唯一的"反转"，所以它一眼就能被找到 */
 .tick.on {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: var(--ink);
+  border-color: var(--ink);
 }
 .sched-time {
   flex-shrink: 0;
   width: 104px;
   font-size: 12px;
   font-weight: 500;
-  color: #2563eb;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .sched-text {
   flex: 1;
   min-width: 0;
   font-size: 13px;
-  color: #333;
+  color: var(--ink);
   cursor: pointer;
   /* 长内容换行，不用省略号：日程通常很短，折行比截断好读 */
   word-break: break-word;
@@ -750,28 +749,31 @@ watch(
      剩下的这一格填满，所以色块天然从"时间右边"开始、到卡片右缘结束 */
   padding: 8px 12px;
   border-radius: 8px;
-  /* 奇数条：浅粉。无边框，只靠底色 */
-  background: #fdf0f3;
+  /* 奇数条：米色块（比卡片底深一档），无边框，只靠底色 */
+  background: var(--beige-soft);
   transition:
     background 0.15s,
     color 0.15s;
 }
-/* 偶数条：浅蓝。:nth-child 写在"行"上、作用在"内容"上 ——
+/* 偶数条：直接用卡片底色，看起来就是"没有色块"。
+   :nth-child 写在"行"上、作用在"内容"上 ——
    因为交替的节奏由行的顺序决定，而颜色只刷在内容块上 */
 .sched-row:nth-child(even) .sched-text {
-  background: #eef5fd;
+  background: transparent;
 }
+/* 内容可点：没有颜色可用，就用下划线表达 */
 .sched-text:hover {
-  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-/* 已完成：文字划掉 + 变灰。
-   只改颜色不加删除线的话，勾了和没勾在一屏里很难分辨 */
+/* 已完成：文字划掉 + 退到 40% 深度。
+   不用第三个颜色，只用明度——这是双色体系里表达"过去了"的标准做法 */
 .sched-row.is-done .sched-text {
-  color: #b0b0b8;
+  color: rgba(50, 50, 50, 0.4);
   text-decoration: line-through;
 }
 .sched-row.is-done .sched-time {
-  color: #b9b9c4;
+  color: rgba(50, 50, 50, 0.4);
 }
 
 /* 空态：虚线框，整块可点 */
@@ -781,8 +783,10 @@ watch(
   justify-content: center;
   gap: 6px;
   padding: 22px 12px;
-  border: 1px dashed var(--card-border);
-  color: #999;
+  /* 虚线用比发丝线深一档的米灰：发丝线是"边框"，虚线是"这里可以点"，
+     两者权重不一样，不能同一个颜色 */
+  border: 1px dashed #d8cec6;
+  color: var(--ink-3);
   font-size: 13px;
   cursor: pointer;
   transition:
@@ -791,9 +795,9 @@ watch(
     background 0.15s;
 }
 .sheet-empty:hover {
-  border-color: var(--card-border-hover);
-  color: var(--card-border-hover);
-  background: #f7faff;
+  border-color: var(--ink);
+  color: var(--ink);
+  background: rgba(50, 50, 50, 0.03);
 }
 .empty-plus {
   font-size: 16px;
@@ -816,17 +820,17 @@ watch(
   transition: background 0.15s;
 }
 .row:hover {
-  background: #f7f8fa;
+  background: rgba(50, 50, 50, 0.04);
 }
 .time {
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   flex-shrink: 0;
   width: 40px;
 }
 .recent-date {
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   flex-shrink: 0;
   width: 40px;
   font-variant-numeric: tabular-nums;
@@ -839,7 +843,7 @@ watch(
 }
 .text {
   font-size: 13px;
-  color: #333;
+  color: var(--ink);
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -849,25 +853,28 @@ watch(
 .due {
   flex-shrink: 0;
   font-size: 12px;
-  color: #8a8a94;
+  color: var(--ink-2);
 }
-/* 逾期用红色：整个界面里唯一"需要你立刻处理"的信号 */
+/* 逾期：全站唯一破例的第三个颜色（陶土红）。
+   整个界面只有"需要你立刻处理"这一件事配得上用彩色 */
 .due.over {
-  color: #d93a3a;
+  color: var(--danger);
   font-weight: 500;
 }
 .none {
   font-size: 13px;
-  color: #aaa;
+  color: var(--ink-3);
   margin: 14px 0;
   text-align: center;
 }
 .inline-link {
-  color: #2563eb;
-  text-decoration: none;
+  color: var(--ink);
+  /* 同样靠下划线表示"能点" */
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .inline-link:hover {
-  text-decoration: underline;
+  color: var(--ink-2);
 }
 
 /* ── 计划进度 ── */
@@ -881,7 +888,7 @@ watch(
   transition: background 0.15s;
 }
 .plan-row:hover {
-  background: #f7f8fa;
+  background: rgba(50, 50, 50, 0.04);
 }
 .plan-line {
   display: flex;
@@ -892,7 +899,7 @@ watch(
 }
 .plan-name {
   font-size: 13px;
-  color: #333;
+  color: var(--ink);
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -901,13 +908,19 @@ watch(
 .plan-count {
   flex-shrink: 0;
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
 }
 .hint-line {
   margin: 10px 0 0;
   padding-top: 10px;
-  border-top: 1px dashed #ececf0;
+  border-top: 1px dashed var(--hairline);
   font-size: 12px;
-  color: #9a9aa4;
+  color: var(--ink-3);
+}
+/* ── 进度条 ──
+   el-progress 的"轨道色"默认是 Element 的灰蓝 #ebeef5，
+   在这套米色里是外来色，必须覆盖成米色 */
+:deep(.el-progress-bar__outer) {
+  background: var(--beige);
 }
 </style>

@@ -83,7 +83,8 @@ async function onLogout() {
   /* 一行用flex，表格用grid */
   display: flex;
   min-height: 100vh;
-  background:#f5f6f8;
+  /* 页面底色：米色提到极亮的"纸" */
+  background: var(--bg-page);
 }
 /* 侧边栏 */
 .sidebar{
@@ -91,22 +92,29 @@ async function onLogout() {
      文字会被挤到换行/省略；232px 刚好留出右侧呼吸空间。
      改这里只会影响左侧栏宽度，右侧内容区是 flex:1，会自动让出空间 */
   width: 232px;
-  padding:20px 12px;
-  /* background: linear-gradient(to top,rgb(246, 252, 254),rgb(252, 233, 235)); */
-  background: linear-gradient(to top,rgb(217, 243, 252),rgb(253, 220, 223));
-  border-right: 1px solid #e8e8ec;
+  padding: 20px 12px;
+  /* 米色实底：原来是粉蓝渐变，渐变会让"选中态"很难做——
+     背景本身在变色，再叠一个色块就分不清哪个是选中的 */
+  background: var(--beige);
+  border-right: 1px solid rgba(50, 50, 50, 0.08);
   /* 防止侧边栏被压坏 */
   flex-shrink:0;
+  display: flex;
+  flex-direction: column;
 }
 .logo h1{
   margin: 0;
-  text-shadow: 0 3px 4px rgba(67, 2, 2, 0.35);
-
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--ink);
 }
 .brand{
-  font-size: 15px;
-  font-weight: 500;
-  padding:0 0 20px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: var(--ink-2);
+  padding: 4px 0 20px;
 }
 .brand hr{
   /* ① 必写：清掉浏览器默认的立体边框。
@@ -115,48 +123,51 @@ async function onLogout() {
   border: none;
 
   /* ② 用 height + background 画线，粗细和颜色才能完全控制 */
-  height: 2px;
-  background: #dbc2c7;              /* 线的颜色：比侧边栏底色深一档的粉 */
-
-  /* ③ 阴影：X偏移 Y偏移 模糊半径 颜色
-        0 2px 4px = 不左右偏、往下 2px、边缘晕开 4px */
-  box-shadow: 0 3px 5px rgba(141, 88, 97, 0.15);
-
-  /* ④ hr 默认有 0.5em 的上下外边距，这里收一下 */
-  margin: 10px 0 0;
+  height: 1px;
+  /* ③ 两端淡出：直接一条实线会把"标题区"和"菜单区"切得太硬 */
   background: linear-gradient(
-  to right,
-  transparent 0%,
-  #e6cdd2 15%,
-  #e6cdd2 85%,
-  transparent 100%
+    to right,
+    transparent 0%,
+    rgba(50, 50, 50, 0.22) 15%,
+    rgba(50, 50, 50, 0.22) 85%,
+    transparent 100%
   );
-
+  margin: 10px 0 0;
 }
 
 .nav-item {
   /* 让 <a> 变成块级元素，占满整行（点击区域更大） */
   display: block;
-  padding: 9px 12px;
-  /* 圆角？？？ */
+  padding: 10px 12px;
   border-radius: 8px;
-  font-size: 13px;
-  color: #444;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
   /* 去掉a的默认下划线 */
   text-decoration: none;
   /* 鼠标变手型 */
   cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
-/* 当前选中项样式 */
-/* 两个 router-link 都挂这个类，只是触发条件不同（精确 / 前缀） */
+.nav-item + .nav-item {
+  margin-top: 4px;
+}
+.nav-item:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.45);
+}
+/* 当前选中项样式：深灰实底 + 米白字。
+   整套只有两个颜色，所以"选中"必须靠明度反转来强调，
+   不能像以前那样靠换色相（粉蓝底 + 蓝字） */
 .nav-item.is-on {
-  background: #dee9fb;
-  color: #84a7f4;
-  font-weight: 500;
+  background: var(--ink);
+  color: #fcfaf8;
 }
 /* 灰色+禁止光标，视觉效果，真正禁止加事件 */
 .nav-item.disabled {
-  color: #bbb;
+  color: rgba(50, 50, 50, 0.35);
   cursor: not-allowed;
 }
 /* 右侧自适应 */
@@ -176,17 +187,20 @@ async function onLogout() {
   /* 固定高度 */
   height: 56px;
   padding: 0 24px;
-  background: rgb(253, 220, 223);
-  border-bottom: 1px solid #e8e8ec;
+  /* 顶栏和页面同色：中间不再有一条彩色横条，
+     "哪一块是顶栏"靠下面那条发丝线表达就够了 */
+  background: var(--bg-page);
+  border-bottom: 1px solid var(--hairline);
   display: flex;
-  /* 内部元素垂直居中8776890 */
+  /* 内部元素垂直居中 */
   align-items: center;
   /* 左右两端对齐 */
   justify-content: space-between;
 }
 .hint {
-  font-size: 13px;
-  color: #a2a1a1;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--ink-3);
 }
 .user {
   display: flex;
@@ -199,8 +213,8 @@ async function onLogout() {
   width: 28px;
   height: 28px;
   border-radius: 50%;/* 圆形 */
-  background: #2563eb;
-  color: #fff;
+  background: var(--ink);
+  color: #fcfaf8;
   font-size: 13px;
   /* 文字居中 */
   display: grid;
@@ -208,7 +222,7 @@ async function onLogout() {
 }
 .name {
   font-size: 13px;
-  color: #333;
+  color: var(--ink);
 }
 .content {
   padding: 24px;
@@ -222,7 +236,8 @@ async function onLogout() {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* background: linear-gradient(to top,rgb(217, 243, 252),rgb(253, 220, 223)); */
-  background: linear-gradient(to top,rgb(246, 252, 254),rgb(253, 240, 241));
+  /* 内容区就是"纸"本身，不再铺渐变 */
+  background: var(--bg-page);
 }
+
 </style>

@@ -360,9 +360,9 @@ async function onDelete() {
 
 .lock-tip {
   font-size: 12px;
-  color: #b07b2a;
-  background: #fff8e6;
-  border: 1px solid #f6e2b3;
+  color: var(--danger);
+  background: var(--beige-soft);
+  border: 1px solid rgba(50, 50, 50, 0.12);
   border-radius: 6px;
   padding: 6px 10px;
   margin: 0 0 12px;
@@ -381,7 +381,7 @@ async function onDelete() {
   width: 18px;
   flex-shrink: 0;
   font-size: 12px;
-  color: #b0b0b8;
+  color: var(--ink-3);
   text-align: right;
 }
 
@@ -394,7 +394,7 @@ async function onDelete() {
 }
 
 .dash {
-  color: #c0c0c8;
+  color: var(--ink-3);
   flex-shrink: 0;
 }
 
@@ -417,12 +417,12 @@ async function onDelete() {
   gap: 12px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px dashed #ececf0;
+  border-top: 1px dashed var(--hairline);
 }
 
 .hint {
   margin-left: auto;
   font-size: 12px;
-  color: #b8b8c0;
+  color: var(--ink-3);
 }
 </style>

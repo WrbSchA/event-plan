@@ -234,13 +234,13 @@ watch(
 }
 .count {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
 }
 .tabs {
   margin-bottom: 16px;
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
@@ -256,7 +256,7 @@ watch(
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 .cards {
@@ -266,7 +266,7 @@ watch(
   gap: 12px;
 }
 .card {
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 16px 20px;
@@ -319,9 +319,9 @@ watch(
   flex-shrink: 0;        /* 标题超长时，被压缩的是标题，日期宽度不变 */
   font-size: 12px;
   font-weight: 600;
-  color: #1a1a1a;        /* 黑色，和下面 .card-meta 的 #999 拉开层次 */
+  color: var(--ink);        /* 黑色，和下面 .card-meta 的 var(--ink-3) 拉开层次 */
   letter-spacing: 0.2px;
-  background: #fefed8;
+  background: var(--beige);
 }
 .pill {
   /* flex-shrink: 0 让胶囊不被压缩，缩的只可能是标题 */
@@ -332,7 +332,7 @@ watch(
 }
 .card-desc {
   font-size: 13px;
-  color: #777;
+  color: var(--ink-2);
   line-height: 1.6;
   margin: 0 0 8px;
   display: -webkit-box;
@@ -345,11 +345,11 @@ watch(
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   margin-bottom: 8px;
 }
 .overdue {
-  color: #d4537e;
+  color: var(--danger);
 }
 .pager {
   display: flex;

@@ -157,7 +157,7 @@ function formatDate(iso: string) {
   gap: 8px;
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
@@ -173,7 +173,7 @@ function formatDate(iso: string) {
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 .detail {
@@ -190,16 +190,16 @@ function formatDate(iso: string) {
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: #999;
+  color: var(--ink-3);
   margin-bottom: 16px;
 }
 .cat {
-  background: #f2f3f5;
+  background: rgba(50, 50, 50, 0.05);
   border-radius: 4px;
   padding: 1px 6px;
 }
 .stars {
-  color: #f0a020;
+  color: var(--danger);
   letter-spacing: 2px;
 }
 .tags {
@@ -217,7 +217,7 @@ function formatDate(iso: string) {
 .content {
   font-size: 14px;
   line-height: 1.9;
-  color: #333;
+  color: var(--ink);
   margin: 0;
   /* pre-wrap 保留用户输入的换行，否则多段正文会挤成一行 */
   white-space: pre-wrap;

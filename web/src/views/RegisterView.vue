@@ -170,7 +170,8 @@ async function onSubmit(){
   /* 居中 */
   display:grid;
   place-items: center;
-  background: linear-gradient(to right,rgb(247,209,215),rgb(191,227,241));
+  /* 无彩色底：和登录页一致，米色纸 + 灰度星星 */
+  background: var(--bg-page);
   position: relative;   /* ★ 星星以它为定位基准 */
   overflow: hidden;     /* ★ 星星不会溢出到页面外 */
 }
@@ -184,7 +185,8 @@ async function onSubmit(){
 }
 .star {
   position: absolute;
-  background: rgba(244, 249, 216, 0.5);
+  /* 深灰半透明：淡黄星在米色纸上完全看不见 */
+  background: rgba(50, 50, 50, 0.22);
   clip-path: polygon(
     50% 0%,   61% 35%,  98% 35%,  68% 57%,  79% 91%,
     50% 70%,  21% 91%,  32% 57%,  2% 35%,   39% 35%
@@ -193,8 +195,8 @@ async function onSubmit(){
   will-change: opacity, transform;
 }
 .star:nth-child(3n) {
-  background: #fcf8e1;
-  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+  /* 每三颗稍深一点，疏密不齐才像夜空 */
+  background: rgba(50, 50, 50, 0.34);
 }
 @keyframes twinkle {
   0%, 100% { opacity: 0.12; transform: scale(0.75); }
@@ -202,13 +204,12 @@ async function onSubmit(){
 }
 .star-outline {
   position: absolute;
-  color: #f8ebc1;
-  opacity: 0.75;
+  /* 深灰细线，像钢笔画在纸上 */
+  color: rgba(50, 50, 50, 0.55);
+  opacity: 0.5;
   pointer-events: none;
   transform-origin: 50% 50%;
-  filter:
-    drop-shadow(0 0 4px rgba(255, 246, 210, 0.9))
-    drop-shadow(0 0 16px rgba(243, 233, 198, 0.5));
+  filter: drop-shadow(0 0 6px rgba(50, 50, 50, 0.12));
   animation: star-glow 7s ease-in-out infinite;
 }
 @keyframes star-glow {
@@ -220,11 +221,10 @@ async function onSubmit(){
 .table{
   display: flex;
   min-height: 470px;
-  background: linear-gradient(to right,rgb(253, 228, 231),rgb(209, 237, 248));
-  border: 1px solid #e5e5e5;
-  border-radius: 10px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  /* 米色纸：和登录页同一张卡 */
+  background: var(--beige);
+  border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(50, 50, 50, 0.06), 0 24px 48px rgba(50, 50, 50, 0.12);
   position: relative;
   z-index: 1;           /* ★ 盖住星星层 */
 }
@@ -242,25 +242,29 @@ async function onSubmit(){
   top: 10px;
   bottom: 10px;
   right: -1px;
-  width: 1.5px;
-  background: #d4d4d4e5;
-  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.12);
+  width: 1px;
+  background: rgba(50, 50, 50, 0.16);
+  box-shadow: 4px 0 10px rgba(50, 50, 50, 0.06);
   pointer-events: none;
 }
 .auth-wel h1{
-  font-weight: 500;
+  font-size: 24px;
+  font-weight: 600;
   margin: 0 0 24px;
-  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
+  color: var(--ink);
   text-align: center;
 }
 .auth-wel p{
   margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-align: center;
 }
 .pattern{
   width: 150px;
   height: 150px;
-  background: #fefdfd;
-  border: 2px solid #f2d2cd;
+  background: var(--surface);
+  border: 2px solid rgba(50, 50, 50, 0.18);
   border-radius: 50%;
   box-sizing: border-box;
   margin: 70px auto 0;
@@ -272,6 +276,7 @@ async function onSubmit(){
   margin: 0;
   font-size: 40px;
   font-weight: 700;
+  color: var(--ink);
 }
 
 /* ── 右：表单区 ── */
@@ -281,30 +286,30 @@ async function onSubmit(){
 }
 .auth-card h1 {
   font-size: 23px;
-  font-weight: 500;
+  font-weight: 600;
   margin: 0 0 24px;
-  color:#fefefe;
-  text-shadow: 0 2px 4px rgba(1, 70, 87, 0.35);
+  color: var(--ink);
   text-align: center;
 }
 
-/* ── 输入框：淡蓝边框 + 柔和外阴影 ──
+/* ── 输入框：米色细边 + 柔和外阴影 ──
    Element Plus 的"边框"其实是 __wrapper 上的 inset box-shadow，
    改 border 无效；三个状态各由一个变量控制，
    且变量必须写在 .el-input 自己身上（它内部重新声明了同名变量）。 */
 .auth-card :deep(.el-input) {
-  --el-input-border-color: #b9d4f2;
-  --el-input-hover-border-color: #8ec2f2;
-  --el-input-focus-border-color: #5aa9ef;
+  --el-input-border-color: #cbbdb4;
+  --el-input-hover-border-color: #a99f97;
+  --el-input-focus-border-color: var(--ink);
   --el-input-border-radius: 8px;
+  --el-input-bg-color: var(--surface);
 
   /* 外阴影挂在 .el-input 上：EP 在 hover/focus 时会整条重写 __wrapper 的 box-shadow */
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(90, 169, 239, 0.22);
+  box-shadow: 0 2px 8px rgba(50, 50, 50, 0.06);
   transition: box-shadow 0.2s ease;
 }
 .auth-card :deep(.el-input:focus-within) {
-  box-shadow: 0 4px 14px rgba(90, 169, 239, 0.32);
+  box-shadow: 0 4px 14px rgba(50, 50, 50, 0.12);
 }
 
 /* ── 自己写的清空按钮：纯 ×，有内容就显示 ── */
@@ -316,23 +321,25 @@ async function onSubmit(){
   height: 16px;
   font-size: 17px;
   line-height: 1;
-  color: #a8b4c4;
+  color: var(--ink-3);
   cursor: pointer;
   user-select: none;
   transition: color 0.15s;
 }
 .clear-x:hover {
-  color: #5aa9ef;
+  color: var(--ink);
 }
 
-/* ── 按钮配色 ── */
+/* ── 按钮配色：深灰实底 + 米白字 ── */
 .auth-card :deep(.el-button--primary) {
-  --el-button-bg-color: #5e8ebd;
-  --el-button-border-color: #7fb2e5;
-  --el-button-hover-bg-color: #93c1ec;
-  --el-button-hover-border-color: #93c1ec;
-  --el-button-active-bg-color: #6a9fd4;
-  --el-button-active-border-color: #6a9fd4;
+  --el-button-bg-color: var(--ink);
+  --el-button-border-color: var(--ink);
+  --el-button-text-color: #fcfaf8;
+  --el-button-hover-bg-color: #4a4a4a;
+  --el-button-hover-border-color: #4a4a4a;
+  --el-button-hover-text-color: #fcfaf8;
+  --el-button-active-bg-color: #1f1f1f;
+  --el-button-active-border-color: #1f1f1f;
 }
 .el-button{
   margin-top: 15px;
@@ -340,7 +347,12 @@ async function onSubmit(){
 .switch{
   margin:16px 0 0;
   font-size: 13px;
-  color:#888;
+  color: var(--ink-2);
   text-align: center;
+}
+.switch a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 </style>

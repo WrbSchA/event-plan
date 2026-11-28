@@ -424,10 +424,10 @@ onMounted(async () => {
 }
 .count {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
 }
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 24px;
@@ -443,7 +443,7 @@ onMounted(async () => {
 }
 .state-tip {
   font-size: 13px;
-  color: #999;
+  color: var(--ink-3);
   margin: 0 0 16px;
 }
 .rows {
@@ -458,7 +458,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 24px;
   padding: 16px 20px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
   /* ★ <article> 天生是普通文本容器，鼠标移上去是箭头，用户看不出这里能点
@@ -527,7 +527,7 @@ onMounted(async () => {
 }
 .row-content {
   font-size: 13px;
-  color: #777;
+  color: var(--ink-2);
   line-height: 1.6;
   margin: 0;
   /* 多行截断：显示两行后加省略号 */
@@ -543,12 +543,12 @@ onMounted(async () => {
   align-items: flex-end;
   gap: 4px;
   font-size: 12px;
-  color: #000000;
-  background: #ffffe3;
+  color: var(--ink);
+  background: var(--beige);
   height: 20px;
 }
 .cat {
-  background: #f2f3f5;
+  background: rgba(50, 50, 50, 0.05);
   border-radius: 4px;
   padding: 1px 6px;
 }
