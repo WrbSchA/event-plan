@@ -121,6 +121,12 @@ model DayPlanItem {
   startTime String @map("start_time") @db.VarChar(5)
   endTime   String @map("end_time") @db.VarChar(5)
   content   String @db.VarChar(200)
+  // ★ 是否勾选完成。
+  //   为什么存数据库而不是"按时间算"：
+  //   按时间算的话，晚上 10 点打开首页，今天所有时段都"已完成"，
+  //   哪怕你一件事都没做 —— 这个数字就彻底失去意义了。
+  //   完成必须是用户的手动动作。
+  isDone    Boolean @default(false) @map("is_done")
   sortOrder Int    @default(0) @map("sort_order")
 
   dayPlan DayPlan @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)

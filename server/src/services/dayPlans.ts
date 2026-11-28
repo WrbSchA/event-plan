@@ -11,6 +11,8 @@ export type DayPlanItemDto = {
   startTime: string   // '09:00'
   endTime: string     // '10:30'
   content: string
+  // 是否已完成。由用户勾选，不由时间推算
+  isDone: boolean
 }
 
 export type DayPlanDto = {
@@ -35,7 +37,7 @@ export type DayPlanSummary = {
 type DayPlanRow = {
   id: number
   planDate: Date
-  items: { id: number; startTime: string; endTime: string; content: string }[]
+  items: { id: number; startTime: string; endTime: string; content: string; isDone: boolean }[]
 }
 
 // Date → 'YYYY-MM-DD'
@@ -65,7 +67,8 @@ function toDto(row: DayPlanRow, today: string): DayPlanDto {
       id: it.id,
       startTime: it.startTime,
       endTime: it.endTime,
-      content: it.content
+      content: it.content,
+      isDone: it.isDone
     }))
   }
 }
@@ -127,7 +130,12 @@ function assertNoOverlap(items: { startTime: string; endTime: string }[]) {
 export async function save(
   userId: number,
   date: string,
-  items: { startTime: string; endTime: string; content: string }[]
+  // ★ isDone 必须由前端带上来：
+  //   这个接口是"整表替换"（先删光再重建），而 isDone 存在行上。
+  //   不传的话，用户勾完 3 项、再改一个时间点保存，3 个勾全会消失。
+  //   这不是 bug，是"整表替换"这个语义的必然结果 ——
+  //   所以调用方必须把完整的一行交回来
+  items: { startTime: string; endTime: string; content: string; isDone?: boolean }[]
 ) {
   // ★ 历史只读的唯一一道真门。
   //   前端隐藏按钮、禁用输入框都只是体验，这里不给过就是不给过
@@ -173,6 +181,9 @@ export async function save(
           startTime: it.startTime,
           endTime: it.endTime,
           content: it.content,
+          // ?? false：老版本前端没传这个字段时，默认"未完成"，
+          // 而不是让 Prisma 收到 undefined 再退回默认值（行为一样，但意图更清楚）
+          isDone: it.isDone ?? false,
           sortOrder: i
         }))
       }
@@ -187,6 +198,7 @@ export async function save(
           startTime: it.startTime,
           endTime: it.endTime,
           content: it.content,
+          isDone: it.isDone ?? false,
           sortOrder: i
         }))
       }
@@ -196,6 +208,37 @@ export async function save(
   })
 
   return toDto(row, todayInChina())
+}
+
+// ─────────────────────────────────────────────────────────────
+// 勾选 / 取消勾选某一行
+// ★ 只允许改"今天的"：历史表是只读的，这条规则在这里也要守，
+//   不能只靠前端把圆圈换成灰的
+// ─────────────────────────────────────────────────────────────
+export async function toggleItem(userId: number, itemId: number, isDone: boolean) {
+  // 先查所属的表：一次拿到"是不是我的"和"是哪一天"
+  // ★ 为什么不直接用 updateMany({ where: { id, dayPlan: { userId } } })：
+  //   那样只会得到 count === 0，无法区分"不是我的（404）"和
+  //   "是过去的日子（403）"，前端提示不了准确原因
+  const item = await prisma.dayPlanItem.findUnique({
+    where: { id: itemId },
+    select: { id: true, dayPlan: { select: { userId: true, planDate: true } } }
+  })
+
+  // 不存在 和 别人的东西 给同一个 404，不泄露"这条存在但不是你的"
+  if (!item || item.dayPlan.userId !== userId) {
+    throw new AppError(404, '日程项不存在', 'NOT_FOUND')
+  }
+
+  // plan_date 是 @db.Date，读出来是 UTC 零点，slice(0,10) 就是那一天
+  if (toDateString(item.dayPlan.planDate) !== todayInChina()) {
+    throw new AppError(403, '只有今天的日程可以勾选', 'DAY_PLAN_LOCKED')
+  }
+
+  await prisma.dayPlanItem.update({
+    where: { id: itemId },
+    data: { isDone }
+  })
 }
 
 // ─────────────────────────────────────────────────────────────

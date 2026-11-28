@@ -21,7 +21,16 @@ const itemSchema = z.object({
   startTime: timeSchema,
   endTime: timeSchema,
   // trim 之后再判空：全是空格的"计划"等于没写
-  content: z.string().trim().min(1, '计划内容不能为空').max(200, '计划内容最长 200 个字')
+  content: z.string().trim().min(1, '计划内容不能为空').max(200, '计划内容最长 200 个字'),
+  // ★ 可选：整表替换时要把"已完成"带回来，否则保存一次勾全清。
+  //   不写 .default(false)，让 service 里用 ?? false 兜底 ——
+  //   这里写默认值会让"前端漏传"变成"静默清空勾选"，更难排查
+  isDone: z.boolean().optional()
+})
+
+const toggleItemSchema = z.object({
+  // 必填：勾选接口就是用来改这个字段的，不传等于什么都没说
+  isDone: z.boolean()
 })
 
 // ★ 一个 .default() 都不写：
@@ -45,6 +54,20 @@ router.get('/', requireAuth, async (req, res) => {
   const q = listQuerySchema.parse(req.query)
   const data = await dayPlanService.list(req.userId!, q.page, q.size)
   res.json(data)
+})
+
+// ── 勾选 / 取消勾选某一行
+// ★ 路径里用 :id（行 id），不是日期：
+//   一次只改一行，不需要知道它属于哪天，归属由 service 查出来
+// ★ 放在 /:date 之前定义：虽然一个是 PATCH 一个是 GET 不会冲突，
+//   但"具体路径写在通配前面"是个值得养成的习惯（第九天 /calendar 吃过亏）
+router.patch('/items/:id', requireAuth, async (req, res) => {
+  const id = idSchema.parse(req.params.id)
+  const { isDone } = toggleItemSchema.parse(req.body)
+  await dayPlanService.toggleItem(req.userId!, id, isDone)
+  // 只回 { ok }：前端已经乐观更新过界面，
+  // 不需要再把整张表传回去
+  res.json({ ok: true })
 })
 
 // ── 某一天的整张表

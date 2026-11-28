@@ -11,6 +11,8 @@ export interface DayPlanItem {
   startTime: string   // '09:00'
   endTime: string     // '10:30'
   content: string
+  // 是否已完成。只有"手动勾选"为 true，和当前时间无关
+  isDone: boolean
 }
 
 export interface DayPlan {
@@ -36,6 +38,9 @@ export interface SaveDayPlanItem {
   startTime: string
   endTime: string
   content: string
+  // ★ 整表替换会先删光再重建，所以把勾选状态一起交回去，
+  //   否则"改个时间点保存"会把所有勾清空
+  isDone: boolean
 }
 
 // 取某一天。plan 为 null = 这天还没排，是正常状态
@@ -45,6 +50,12 @@ export const getDayPlan = (date: string) =>
 // 整表保存。传空数组 = 清空（后端会删掉这张表）
 export const saveDayPlan = (date: string, items: SaveDayPlanItem[]) =>
   http.put<{ plan: DayPlan | null }>(`/day-plans/${date}`, { items })
+
+// 勾选 / 取消勾选某一行。
+// 只回 { ok: true }：调用方已经在本地把状态改过了（乐观更新），
+// 不需要再拿整张表回来重渲染
+export const toggleDayPlanItem = (id: number, isDone: boolean) =>
+  http.patch<{ ok: true }>(`/day-plans/items/${id}`, { isDone })
 
 export const listDayPlans = (params: { page: number; size: number }) =>
   http.get<PageResult<DayPlanSummary>>('/day-plans', { params })

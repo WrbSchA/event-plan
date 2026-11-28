@@ -148,6 +148,10 @@ type Row = {
   start: string
   end: string
   content: string
+  // ★ 勾选状态必须跟着行走。
+  //   保存是"整表替换"（后端先删光再重建），
+  //   这里不带上去的话，改完时间一保存，今天的勾全会消失
+  isDone: boolean
 }
 
 // 自增序号：给每一行一个永远不会重复的 key。
@@ -155,7 +159,7 @@ type Row = {
 let seq = 0
 function newRow(): Row {
   seq += 1
-  return { key: seq, start: '', end: '', content: '' }
+  return { key: seq, start: '', end: '', content: '', isDone: false }
 }
 
 const rows = ref<Row[]>([])
@@ -194,7 +198,9 @@ async function onOpen() {
           key: seq,
           start: it.startTime,
           end: it.endTime,
-          content: it.content
+          content: it.content,
+          // 把勾选状态读进来，保存时再原样交回去
+          isDone: it.isDone
         }
       })
     }
@@ -288,7 +294,9 @@ async function onSave() {
   const items: SaveDayPlanItem[] = sorted.map((r) => ({
     startTime: r.start,
     endTime: r.end,
-    content: r.content.trim()
+    content: r.content.trim(),
+    // 勾选状态一起交回去，否则整表替换会把它清掉
+    isDone: r.isDone
   }))
 
   // 空表保存 = 清空这张表。

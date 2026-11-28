@@ -87,9 +87,13 @@ async function onLogout() {
 }
 /* 侧边栏 */
 .sidebar{
-  width: 200px;
+  /* 232px：原来 200px 装不下"事件日历 + 计划"这种四字菜单加图标，
+     文字会被挤到换行/省略；232px 刚好留出右侧呼吸空间。
+     改这里只会影响左侧栏宽度，右侧内容区是 flex:1，会自动让出空间 */
+  width: 232px;
   padding:20px 12px;
-  background: linear-gradient(to top,rgb(246, 252, 254),rgb(252, 233, 235));
+  /* background: linear-gradient(to top,rgb(246, 252, 254),rgb(252, 233, 235)); */
+  background: linear-gradient(to top,rgb(217, 243, 252),rgb(253, 220, 223));
   border-right: 1px solid #e8e8ec;
   /* 防止侧边栏被压坏 */
   flex-shrink:0;
@@ -163,12 +167,16 @@ async function onLogout() {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* ★ 固定成视口高度：让"滚动"发生在 .content 内部，
+     而不是整个页面滚。不写这行的话，首页一长，
+     侧边栏会跟着页面一起滚出屏幕，菜单就没了 */
+  height: 100vh;
 }
 .topbar {
   /* 固定高度 */
   height: 56px;
   padding: 0 24px;
-  background: #fcf1f1;
+  background: rgb(253, 220, 223);
   border-bottom: 1px solid #e8e8ec;
   display: flex;
   /* 内部元素垂直居中8776890 */
@@ -204,8 +212,17 @@ async function onLogout() {
 }
 .content {
   padding: 24px;
-  height: 100%;
-  background: linear-gradient(to top,rgb(217, 243, 252),rgb(253, 220, 223));
-  /* background: linear-gradient(to top,rgb(253, 228, 231),rgb(209, 237, 248)); */
+  /* ★ flex: 1 + min-height: 0 + overflow-y: auto 是"内容区自己滚动"的标准三件套：
+     - flex: 1         占满 topbar 剩下的高度
+     - min-height: 0   ★ 关键。flex 子项默认 min-height: auto，
+                       意思是"不能小于内容高度"，于是内容一长就把父级撑开，
+                       滚动又跑到整个页面上去了，侧边栏照样滚走
+     - overflow-y: auto 溢出时才出滚动条
+     只写前两行是没用的，这是 flex 布局最常见的一个坑 */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* background: linear-gradient(to top,rgb(217, 243, 252),rgb(253, 220, 223)); */
+  background: linear-gradient(to top,rgb(246, 252, 254),rgb(253, 240, 241));
 }
 </style>
