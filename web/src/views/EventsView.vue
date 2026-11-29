@@ -773,6 +773,9 @@ onUnmounted(() => clearTimeout(keywordTimer))
   min-height: 0;
   display: grid;
   grid-template-columns: 380px minmax(0, 1fr);
+  /* 行高也钉成 1fr：和计划页一致，两边的列表都是"列内滚动"，
+     不会因为条目变多就把整行撑高、把滚动条推回页面级 */
+  grid-template-rows: minmax(0, 1fr);
   gap: 20px;
 }
 .list-col {
@@ -1040,6 +1043,8 @@ onUnmounted(() => clearTimeout(keywordTimer))
   }
   .body {
     grid-template-columns: 1fr;
+    /* 单列时左右变上下两行，把行高限制撤掉，交给内容自己撑 */
+    grid-template-rows: auto;
   }
   .list-col {
     /* 列表给一个上限，否则 12 条会把详情推到屏幕外很远 */

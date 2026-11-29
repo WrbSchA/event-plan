@@ -1,26 +1,30 @@
 <template>
-  <section>
+  <section class="page">
     <header class="head">
       <h2 class="title">计划</h2>
+      <!-- 计数只在「加载完且没出错」时显示，否则会出现 0 条的错误暗示 -->
       <span v-if="!loading && !error" class="count">共 {{ total }} 条</span>
-      <el-button type="primary" style="margin-left: auto" @click="dialogVisible = true">
-        新建计划
-      </el-button>
+      <el-button type="primary" class="new-btn" @click="openCreate">新建计划</el-button>
     </header>
 
-    <!-- 状态标签页：本质是筛选器，值住进 URL，刷新不会丢 -->
+    <!-- 状态胶囊：本质是筛选器，值住进 URL，刷新不会丢 -->
     <div class="tabs">
-      <el-radio-group :model-value="statusFilter" @update:model-value="onStatusChange">
-        <!-- 第一个是「全部」，值是空字符串（表示不筛） -->
-        <el-radio-button value="">全部</el-radio-button>
-        <!-- 后面三个从映射表生成，和弹窗共用同一份中文 -->
-        <el-radio-button v-for="s in PLAN_STATUS_LIST" :key="s" :value="s">
-          {{ PLAN_STATUS[s].label }}
-        </el-radio-button>
-      </el-radio-group>
+      <button type="button" class="chip" :class="{ on: !statusFilter }" @click="setStatusFilter(null)">
+        全部
+      </button>
+      <button
+        v-for="s in PLAN_STATUS_LIST"
+        :key="s"
+        type="button"
+        class="chip"
+        :class="{ on: statusFilter === s }"
+        @click="setStatusFilter(s)"
+      >
+        {{ PLAN_STATUS[s].label }}
+      </button>
     </div>
 
-    <!-- ① 加载中 -->
+    <!-- ① 首次加载 -->
     <div v-if="loading" class="panel">
       <el-skeleton :rows="4" animated />
     </div>
@@ -33,101 +37,259 @@
     </div>
 
     <!-- ③ 空态：分「一条都没有」和「这个状态没有」 -->
-    <div v-else-if="list.length === 0" class="panel state">
-      <p class="state-title">
-        {{ statusFilter ? '这个状态下还没有计划' : '还没有计划' }}
-      </p>
+    <div v-else-if="!list.length" class="panel state">
+      <p class="state-title">{{ statusFilter ? '这个状态下还没有计划' : '还没有计划' }}</p>
       <p class="state-tip">
         {{ statusFilter ? '换个状态看看，或者新建一个。' : '把想做成的事拆成几步。' }}
       </p>
-      <el-button type="primary" @click="dialogVisible = true">新建计划</el-button>
+      <el-button type="primary" @click="openCreate">新建计划</el-button>
     </div>
 
-    <!-- ④ 正常 -->
-    <template v-else>
-      <div class="cards">
-                <!-- ★ 整行可点：比"只有标题是链接"好点得多 -->
-        <article v-for="p in list" :key="p.id" class="card" @click="router.push(`/plans/${p.id}`)">
-          <div class="card-head">
-            <h3 class="card-title">{{ p.title }}</h3>
-            <!-- 状态胶囊：颜色和文案都来自映射表 -->
-            <span
-              class="pill"
-              :style="{ color: PLAN_STATUS[p.status].color, background: PLAN_STATUS[p.status].bg }"
-            >
+    <!-- ④ 主体：左列表 + 右详情 -->
+    <div v-else class="body">
+      <div class="list-col">
+        <article
+          v-for="p in list"
+          :key="p.id"
+          class="p-card"
+          :class="{ on: p.id === selectedId }"
+          @click="selectCard(p.id)"
+        >
+          <!-- 第一行：时间药丸 + 状态 -->
+          <div class="p-top">
+            <span class="p-time">{{ createdPill(p.createdAt) }}</span>
+            <span class="p-status" :class="p.status.toLowerCase()">
               {{ PLAN_STATUS[p.status].label }}
             </span>
-            <!-- 日期挪到卡片右上角：margin-left:auto 是把自己推到这一行最右边的开关 -->
-            <span v-if="p.startDate || p.dueDate" class="card-date">
-              {{ p.startDate || '未定' }} → {{ p.dueDate || '未定' }}
-            </span>
           </div>
 
-          <p v-if="p.description" class="card-desc">{{ p.description }}</p>
+          <h3 class="p-title">{{ p.title }}</h3>
 
-          <div class="card-meta">
-            <!-- ★ 逾期判断：'YYYY-MM-DD' 字符串可以直接比大小
-                 不需要 new Date()，因为 ISO 日期格式的字典序 = 时间序 -->
-            <span v-if="isOverdue(p)" class="overdue">已逾期</span>
-            <span class="steps-count">{{ p.doneCount }}/{{ p.stepCount }} 步</span>
+          <div class="p-foot">
+            <!-- percentage 必须是整数，Math.round 兜住 -->
+            <el-progress
+              v-if="p.stepCount > 0"
+              :percentage="percentOf(p)"
+              :stroke-width="6"
+              :show-text="false"
+              color="#323232"
+              class="p-bar"
+            />
+            <span v-else class="p-bar-empty">还没有步骤</span>
+            <span class="p-count">{{ p.doneCount }}/{{ p.stepCount }} 步</span>
           </div>
-
-          <!-- percentage 必须是整数，Math.round 兜住 -->
-          <el-progress
-            v-if="p.stepCount > 0"
-            :percentage="percent(p)"
-            :stroke-width="6"
-            :show-text="false"
-          />
         </article>
       </div>
 
-      <div v-if="total > size" class="pager">
-        <el-pagination
-          layout="prev, pager, next"
-          :current-page="page"
-          :page-size="size"
-          :total="total"
-          background
-          @current-change="goPage"
-        />
-      </div>
-    </template>
+      <div class="detail-col">
+        <!-- 选中了但还在加载 -->
+        <div v-if="detailLoading" class="panel">
+          <el-skeleton :rows="6" animated />
+        </div>
 
-    <PlanFormDialog v-model="dialogVisible" @saved="onSaved" />
+        <div v-else-if="!detail" class="panel empty-detail">
+          <p>从左边选一个计划，这里看详情</p>
+        </div>
+
+        <div v-else class="panel detail">
+          <!-- 顶部：创建时间 + 操作 -->
+          <div class="d-top">
+            <span class="created">创建于 {{ createdPill(detail.createdAt) }}</span>
+            <div class="d-actions">
+              <button type="button" class="link" @click="openEdit">编辑</button>
+              <span class="sep">|</span>
+              <button type="button" class="link danger" @click="onDelete">删除</button>
+            </div>
+          </div>
+
+          <h3 class="d-title">{{ detail.title }}</h3>
+
+          <!-- 状态：点一下就切，比"打开弹窗再选"少两步 -->
+          <div class="d-pills">
+            <button
+              v-for="s in PLAN_STATUS_LIST"
+              :key="s"
+              type="button"
+              class="pill-btn"
+              :class="{ on: detail.status === s }"
+              @click="setStatus(s)"
+            >
+              {{ PLAN_STATUS[s].label }}
+            </button>
+          </div>
+
+          <p v-if="detail.description" class="d-desc">{{ detail.description }}</p>
+
+          <!-- 进度块：左边大数字，右边开始/截止 + 进度条 -->
+          <div class="progress-block">
+            <div class="pct">
+              <span class="pct-num">{{ percent }}%</span>
+              <span class="pct-label">完成度</span>
+            </div>
+            <div class="pct-right">
+              <div class="pct-dates">
+                <span>开始 {{ shortDate(detail.startDate) }}</span>
+                <!-- 逾期用陶土红：整站只有这一种"要你立刻处理"的信号 -->
+                <span :class="{ over: isOverdue(detail) }">截止 {{ shortDate(detail.dueDate) }}</span>
+              </div>
+              <el-progress
+                :percentage="percent"
+                :stroke-width="8"
+                :show-text="false"
+                color="#323232"
+              />
+            </div>
+          </div>
+
+          <hr class="line" />
+
+          <div class="steps-head">
+            <span class="steps-title">步骤</span>
+            <!-- 步数从上面那排状态胶囊挪到这里：它描述的是"步骤"，
+                 放在状态旁边会被读成"第四种状态" -->
+            <span class="steps-hint">{{ doneCount }}/{{ detail.steps.length }} 步</span>
+          </div>
+
+          <p v-if="!detail.steps.length" class="steps-empty">还没有步骤，在下面加一个吧。</p>
+
+          <ul v-else class="steps">
+            <li v-for="s in detail.steps" :key="s.id" class="step" :class="{ done: s.isDone }">
+              <!-- ★ 用 :model-value + @change 而不是 v-model：
+                   v-model 会直接改 s.isDone，绕过我们的乐观更新和防连点逻辑 -->
+              <el-checkbox
+                :model-value="s.isDone"
+                :disabled="pending.has(s.id)"
+                @change="toggle(s)"
+              />
+              <span class="step-text">{{ s.content }}</span>
+            </li>
+          </ul>
+
+          <div class="add-row">
+            <el-input
+              v-model="newStep"
+              placeholder="加一步，回车确认"
+              maxlength="500"
+              :disabled="adding"
+              @keyup.enter="onAddStep"
+            />
+            <el-button type="primary" :loading="adding" :disabled="!newStep.trim()" @click="onAddStep">
+              添加
+            </el-button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 新建/编辑共用同一个弹窗：传 plan 就是编辑 -->
+    <PlanFormDialog v-model="dialogVisible" :plan="editing" @saved="onSaved" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listPlans, PLAN_STATUS, PLAN_STATUS_LIST, type PlanItem, type PlanStatus } from '@/api/plans'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  addStep,
+  deletePlan,
+  getPlan,
+  listPlans,
+  setStepDone,
+  updatePlan,
+  PLAN_STATUS,
+  PLAN_STATUS_LIST,
+  type PlanDetail,
+  type PlanItem,
+  type PlanStatus,
+  type PlanStepItem,
+} from '@/api/plans'
 import PlanFormDialog from '@/components/PlanFormDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 
+// 计划总量很小，一次全取。取 50 是接口允许的上限，
+// 不翻页：左栏本来就只有一列，翻页器塞不下，也没必要
+const PAGE_SIZE = 50
+
 const list = ref<PlanItem[]>([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref<string | null>(null)
-const dialogVisible = ref(false)
 
-const page = ref(1)
-const size = ref(10)
 // '' 表示「全部」，其余是三个状态之一
 const statusFilter = ref<'' | PlanStatus>('')
 
-// URL 是唯一真相：参数从 query 读
-function readQuery() {
-  const p = Math.floor(Number(route.query.page))
-  const s = Math.floor(Number(route.query.size))
-  page.value = Number.isFinite(p) && p >= 1 ? p : 1
-  size.value = Number.isFinite(s) && s >= 1 && s <= 50 ? s : 10
+// 选中与详情分开存：selectedId 决定左边谁高亮，detail 决定右边显示什么。
+// 从首页带 id 进来、那条却不在当前筛选结果里时，两者会不一致
+const selectedId = ref<number | null>(null)
+const detail = ref<PlanDetail | null>(null)
+const detailLoading = ref(false)
 
-  // 只认三个合法值，其它（包括 undefined）一律当"全部"
-  // ★ 用 PLAN_STATUS_LIST.includes 而不是 `st in PLAN_STATUS`：
-  //   `in` 会连原型链一起查，传个 `?status=toString` 会返回 true，然后把脏值发给后端
+const dialogVisible = ref(false)
+const editing = ref<PlanDetail | null>(null)
+
+const newStep = ref('')
+const adding = ref(false)
+// 正在请求中的 stepId：用来 disable 那一行，防止同一行被连点两次
+const pending = ref<Set<number>>(new Set())
+
+// ── 从 detail.steps 派生，不另存一份计数
+// 这样"勾选 → 进度条 → 2/5 步"永远一致
+const doneCount = computed(() => detail.value?.steps.filter((s) => s.isDone).length ?? 0)
+
+const percent = computed(() => {
+  // ★ 这里的变量别叫 total，会和外层那个 total ref 同名（读代码时容易看错）
+  const n = detail.value?.steps.length ?? 0
+  if (n === 0) return 0
+  return Math.round((doneCount.value / n) * 100)
+})
+
+// ─────────────────────────────────────────────────────────────
+// 一、时间格式化
+// ─────────────────────────────────────────────────────────────
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+// ISO 字符串 → '11月29日 09:30'
+// createdAt 是带时分秒的绝对时刻，new Date 出来就是本地时间，可以直接取
+function createdPill(iso: string) {
+  const d = new Date(iso)
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+// 'YYYY-MM-DD' → '11-29'；null → '未定'
+// 字符串直接切，不 new Date：日期不进 Date 就不会有时区问题
+function shortDate(s: string | null) {
+  if (!s) return '未定'
+  const [, m, d] = s.split('-')
+  return `${Number(m)}-${Number(d)}`
+}
+
+// 本地日期字符串；'YYYY-MM-DD' 的字典序等于时间序，可以直接比大小
+function todayStr() {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function isOverdue(p: PlanItem) {
+  return p.status === 'DOING' && !!p.dueDate && p.dueDate < todayStr()
+}
+
+// 列表项自己没有 steps 数组，只有算好的计数
+function percentOf(p: PlanItem) {
+  if (p.stepCount === 0) return 0
+  return Math.round((p.doneCount / p.stepCount) * 100)
+}
+
+// ─────────────────────────────────────────────────────────────
+// 二、筛选（URL 是唯一真相）
+// ─────────────────────────────────────────────────────────────
+
+function readQuery() {
+  // 只认三个合法值。用 includes 而不是 `in`：
+  // `in` 会查原型链，传 ?status=toString 会返回 true
   const st = route.query.status
   statusFilter.value =
     typeof st === 'string' && PLAN_STATUS_LIST.includes(st as PlanStatus)
@@ -135,100 +297,251 @@ function readQuery() {
       : ''
 }
 
+function setStatusFilter(s: PlanStatus | null) {
+  // 再点一次已选中的 = 取消筛选
+  const next = statusFilter.value === (s ?? '') ? null : s
+  router.push({ name: 'plans', query: next ? { status: next } : {} })
+}
+
+// ─────────────────────────────────────────────────────────────
+// 三、加载
+// ─────────────────────────────────────────────────────────────
+
 async function load() {
   loading.value = true
   error.value = null
   try {
     const data = await listPlans({
-      page: page.value,
-      size: size.value,
-      // '' 要转成 undefined，否则会拼出 ?status= 空参数
+      page: 1,
+      size: PAGE_SIZE,
       status: statusFilter.value || undefined,
     })
     list.value = data.list
     total.value = data.total
-    // 页码越界：数据被删少了，退回第一页
-    if (data.list.length === 0 && data.total > 0 && page.value > 1) {
-      goPage(1)
-    }
   } catch (e) {
     const err = e as { response?: { data?: { message?: string } } }
     error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
     list.value = []
     total.value = 0
   } finally {
+    // ★ 必须放 finally：放 try 里的话，一抛错 loading 永远是 true
     loading.value = false
   }
+  ensureSelection()
 }
 
-function goPage(p: number) {
-  router.replace({ query: { ...route.query, page: String(p) } })
-}
-
-// 换状态：回第 1 页，用 push 留一条历史（后退键能退回上一个标签页）
-// el-radio-group 回传的类型很宽（string | number | boolean | undefined），
-// 这里收窄一次：只认三个合法状态，其余一律当「全部」
-function onStatusChange(v: string | number | boolean | undefined) {
-  const st =
-    typeof v === 'string' && PLAN_STATUS_LIST.includes(v as PlanStatus)
-      ? (v as PlanStatus)
-      : ''
-  const next: Record<string, string> = { page: '1' }
-  if (st) next.status = st
-  router.push({ query: next })
-}
-
-// 新建成功后：新计划按 createdAt 倒序，一定在第 1 页
-function onSaved() {
-  if (page.value !== 1) {
-    goPage(1)
-  } else if (statusFilter.value) {
-    // 当前在「已完成」这类标签页里，新建的是「进行中」，看不到
-    // 直接跳回「全部」，否则用户会以为没保存成功
-    router.push({ query: { page: '1' } })
-  } else {
-    load()
+async function loadDetail(id: number) {
+  detailLoading.value = true
+  try {
+    detail.value = (await getPlan(id)).plan
+  } catch {
+    // 拦截器已经弹过提示；这里只把右侧清空，别让上一次的详情留在屏幕上
+    detail.value = null
+  } finally {
+    detailLoading.value = false
   }
 }
 
-// 本地日期字符串：'YYYY-MM-DD'
-function todayStr() {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// 决定右边显示哪一条：
+//   ① 地址栏有 id → 就显示那一条（哪怕它不在当前筛选结果里）
+//   ② 地址栏没有 id → 选中的那条还在列表里就继续用它，否则选第一条
+async function ensureSelection() {
+  const id = Number(route.params.id)
+  if (Number.isInteger(id) && id > 0) {
+    if (selectedId.value !== id || !detail.value) {
+      selectedId.value = id
+      await loadDetail(id)
+    }
+    return
+  }
+
+  if (selectedId.value && list.value.some((p) => p.id === selectedId.value)) return
+
+  const first = list.value[0]
+  if (!first) {
+    selectedId.value = null
+    detail.value = null
+    return
+  }
+  selectedId.value = first.id
+  await loadDetail(first.id)
 }
 
-// 只有「进行中」且截止日已过才算逾期
-// 注意 p.dueDate 是 string | null，&& 链保证它非空才比较
-function isOverdue(p: PlanItem) {
-  return p.status === 'DOING' && !!p.dueDate && p.dueDate < todayStr()
+function selectCard(id: number) {
+  if (id === selectedId.value) return
+  // 只改地址，剩下的交给下面监听 route.params.id 的那段：
+  // 单一入口，避免"点了卡片"和"地址变了"两条路径各写一遍加载逻辑
+  router.push(`/plans/${id}`)
 }
 
-function percent(p: PlanItem) {
-  if (p.stepCount === 0) return 0
-  return Math.round((p.doneCount / p.stepCount) * 100)
+// ─────────────────────────────────────────────────────────────
+// 四、详情里的操作
+// ─────────────────────────────────────────────────────────────
+
+// 勾选 / 取消一步：乐观更新
+async function toggle(step: PlanStepItem) {
+  const p = detail.value
+  if (!p) return
+  if (pending.value.has(step.id)) return
+
+  const next = !step.isDone
+  step.isDone = next
+  pending.value.add(step.id)
+
+  try {
+    const { plan: fresh } = await setStepDone(p.id, step.id, next)
+    // 只同步状态：手快连点两行时，后回来的响应不能把另一行的勾冲掉
+    p.status = fresh.status
+    // 列表上的 2/5 也要跟着变，否则左边卡片还是旧数字
+    syncListCounts(fresh)
+  } catch {
+    step.isDone = !next
+  } finally {
+    pending.value.delete(step.id)
+  }
 }
 
+// 手动切状态
+async function setStatus(s: PlanStatus) {
+  const p = detail.value
+  if (!p || p.status === s) return
+  try {
+    await updatePlan(p.id, { status: s })
+    p.status = s
+    const hit = list.value.find((x) => x.id === p.id)
+    if (hit) hit.status = s
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
+async function onAddStep() {
+  const p = detail.value
+  const text = newStep.value.trim()
+  if (!p || !text || adding.value) return
+
+  adding.value = true
+  try {
+    // 后端返回完整详情：往「已完成」的计划里加步骤会把它退回「进行中」
+    const { plan: fresh } = await addStep(p.id, text)
+    detail.value = fresh
+    syncListCounts(fresh)
+    newStep.value = ''
+  } catch {
+    /* 拦截器已提示，输入框内容保留，用户可以直接重试 */
+  } finally {
+    adding.value = false
+  }
+}
+
+// 把详情的状态/计数同步到左边那张卡上
+function syncListCounts(p: PlanDetail) {
+  const hit = list.value.find((x) => x.id === p.id)
+  if (!hit) return
+  hit.status = p.status
+  hit.stepCount = p.steps.length
+  hit.doneCount = p.steps.filter((s) => s.isDone).length
+}
+
+async function onDelete() {
+  const p = detail.value
+  if (!p) return
+
+  try {
+    await ElMessageBox.confirm(
+      `删掉「${p.title}」？计划下的步骤会一起消失，无法恢复。`,
+      '确认删除',
+      { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
+    )
+  } catch {
+    // 用户点了取消。★ 必须 catch：不接会冒 Uncaught (in promise)
+    return
+  }
+
+  try {
+    await deletePlan(p.id)
+    ElMessage.success('已删除')
+    selectedId.value = null
+    detail.value = null
+    // 先回列表地址（带上筛选条件），再刷数据
+    await router.replace({ name: 'plans', query: route.query })
+    await load()
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 五、新建 / 编辑
+// ─────────────────────────────────────────────────────────────
+
+function openCreate() {
+  editing.value = null
+  dialogVisible.value = true
+}
+
+function openEdit() {
+  editing.value = detail.value
+  dialogVisible.value = true
+}
+
+async function onSaved() {
+  const isCreate = !editing.value
+  // 新建后回到「全部」，否则在「已完成」标签页下新建的「进行中」看不见
+  if (route.query.status) {
+    await router.replace({ name: 'plans' })
+  }
+  await load()
+
+  if (isCreate) {
+    // 新建的一定排在第一位（按创建时间倒序）。
+    // 不自动选中的话，用户刚写完，右边还是别人的详情，会以为没保存成功
+    const first = list.value[0]
+    if (first) router.push(`/plans/${first.id}`)
+    return
+  }
+  // 编辑保存后右侧要跟着变
+  if (selectedId.value) await loadDetail(selectedId.value)
+}
+
+// ─────────────────────────────────────────────────────────────
+// 六、监听
+// ─────────────────────────────────────────────────────────────
+
+// 筛选条件变了 → 重拉列表（load 里会顺带修正选中项）
 watch(
-  () => [route.query.page, route.query.size, route.query.status],
+  () => route.query.status,
   () => {
     readQuery()
     load()
   },
   { immediate: true },
 )
+
+// 地址上的 id 变了（点卡片、首页跳进来、浏览器后退）→ 只换右边，不重拉列表
+watch(
+  () => route.params.id,
+  () => ensureSelection(),
+)
 </script>
 
 <style scoped>
+/* ── 整页：三段竖排，中间那段吃掉剩余高度 ──
+   和事件页同一套：滚动只发生在列表和详情内部，页面本身不滚 */
+.page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .head {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 16px;
+  flex-shrink: 0;
 }
 .title {
-  /* 26px / 600：和事件页标题同一档。
-     以前是 20px / 500，五个页面的标题大小各异，切页面会"跳一下" */
   font-size: 26px;
   font-weight: 600;
   margin: 0;
@@ -238,9 +551,43 @@ watch(
   font-size: 13px;
   color: var(--ink-3);
 }
-.tabs {
-  margin-bottom: 16px;
+.new-btn {
+  margin-left: auto;
+  /* 标题是 baseline 对齐，按钮按基线对会被压低，单独扳回来 */
+  align-self: center;
 }
+
+/* ── 状态胶囊 ── */
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.chip {
+  font-size: 12px;
+  padding: 4px 14px;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.chip:hover {
+  border-color: var(--ink-3);
+}
+/* 选中：深灰实底 + 米白字，和侧边栏选中项同一套语言 */
+.chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdfbf9;
+}
+
+/* ── 通用卡片 ── */
 .panel {
   background: var(--surface);
   border: 1px solid var(--card-border);
@@ -261,101 +608,369 @@ watch(
   color: var(--ink-3);
   margin: 0 0 16px;
 }
-.cards {
+
+/* ── 主体：左列表 380px，右详情吃掉剩余 ── */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  /* ★ 行也要写死成 1fr：只写列的话，这一行的高度由内容决定，
+     列表一长就把整行撑高，滚动跑到外层 .content 上，
+     左边这条列反而不会自己滚（也就没有滚动条） */
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+}
+/* 滚动条本身的样子在 theme.css 里统一定义，事件页共用同一套，
+   这里只管"滚不滚"和给滚动条留出位置 */
+.list-col {
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  /* 和事件页保持一致：12px，给阴影留出缝隙 */
-  gap: 12px;
+  gap: 10px;
+  /* 给滚动条留位置，否则最后一张卡会被压住半个 */
+  padding-right: 6px;
+  /* 滚到底时最后一张卡离底边不贴死 */
+  padding-bottom: 2px;
 }
-.card {
+.detail-col {
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+/* ── 左侧的计划卡：和事件卡 .ev 同一套骨架 ──
+   第一行时间药丸 + 状态，第二行目标，第三行进度条 + 2/5 步 */
+.p-card {
+  position: relative;
+  padding: 12px 14px 12px 18px;
   background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: 12px;
-  padding: 16px 20px;
-  /* ★ 不写 cursor，鼠标还是箭头，用户不知道这卡片能点 */
   cursor: pointer;
-  /* 常态不投阴影：列表密度高，条条都浮会变成视觉噪音 */
-  box-shadow: none;
-  /* 只列要动的属性。写 all 会让布局属性也做动画，长列表滚动掉帧 */
   transition:
-    border-color 0.18s ease,
-    box-shadow 0.22s ease,
-    transform 0.22s ease;
+    background 0.15s,
+    border-color 0.15s;
 }
-.card:hover {
-  border-color: var(--card-border-hover);
-  box-shadow: var(--shadow-hover);
-  transform: translateY(var(--raise));
+/* 选中时左边那条深灰竖条：用伪元素而不是 border-left / inset 阴影 ——
+   border 会让卡片宽度跟着变 3px，inset 阴影画出来是直角、盖不住圆角 */
+.p-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: transparent;
+  transition: background 0.15s;
 }
-/* 按下时收回位移、阴影变小，点击才有"按到"的手感 */
-.card:active {
-  transform: translateY(0);
-  box-shadow: var(--shadow-active);
+.p-card:hover {
+  border-color: var(--ink-3);
 }
-.card:focus-visible {
-  outline: none;
-  border-color: var(--card-border-hover);
-  box-shadow: var(--card-ring);
+/* 选中态：米色实底。双色体系里只有"整块换底色"能表达选中，改边框太弱 */
+.p-card.on {
+  background: var(--beige);
+  border-color: var(--beige);
 }
-.card-head {
+.p-card.on::before {
+  background: var(--ink);
+}
+
+.p-top {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 6px;
 }
-.card-title {
-  font-size: 14px;
-  font-weight: 500;
-  margin: 0;
-  /* min-width: 0 + 三件套，长标题才会出省略号而不是撑破卡片 */
-  min-width: 0;
+/* 时间药丸：和事件卡 .when 完全一致（12px / beige-soft / 1px 8px） */
+.p-time {
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--beige-soft);
+  border-radius: 999px;
+  padding: 1px 8px;
+  /* 等宽数字：时间变化时药丸宽度不变，整列看起来才整齐 */
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 卡片右上角的日期：
-   margin-left:auto 在 flex 里的作用是"吃掉左边剩下的所有空间"，
-   于是它被推到这一行的最右侧，标题和胶囊往左靠 */
-.card-date {
-  margin-left: auto;
-  flex-shrink: 0;        /* 标题超长时，被压缩的是标题，日期宽度不变 */
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);        /* 黑色，和下面 .card-meta 的 var(--ink-3) 拉开层次 */
-  letter-spacing: 0.2px;
-  background: var(--beige);
+/* 选中卡的底就是米色，药丸要换个更亮的底才看得见 */
+.p-card.on .p-time {
+  background: rgba(255, 255, 255, 0.62);
 }
-.pill {
-  /* flex-shrink: 0 让胶囊不被压缩，缩的只可能是标题 */
+/* 状态：和事件卡 .tag 一样是"无边框的浅米药丸"，不再描边 */
+.p-status {
   flex-shrink: 0;
   font-size: 11px;
   padding: 1px 8px;
-  border-radius: 10px;
-}
-.card-desc {
-  font-size: 13px;
+  border-radius: 999px;
   color: var(--ink-2);
-  line-height: 1.6;
-  margin: 0 0 8px;
+  background: var(--beige-soft);
+  white-space: nowrap;
+}
+.p-card.on .p-status {
+  background: rgba(255, 255, 255, 0.62);
+}
+/* 已完成 / 已放弃：只用明度区分，不加第二种颜色 */
+.p-status.done,
+.p-status.dropped {
+  color: var(--ink-3);
+}
+.p-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0 0 10px;
+  color: var(--ink);
+  /* 两行截断：目标最多 25 字，一条卡最多占两行 */
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  word-break: break-word;
 }
-.card-meta {
+.p-foot {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+.p-bar {
+  flex: 1;
+  min-width: 0;
+}
+/* 轨道颜色在 theme.css 里统一给了 --beige-soft；
+   只有"选中卡"这一种情况要单独处理：它整块是米色，
+   浅米轨道等于看不见，换成半透明白 */
+.p-card.on .p-bar :deep(.el-progress-bar__outer) {
+  background: rgba(255, 255, 255, 0.55);
+}
+.p-bar-empty {
+  flex: 1;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.p-count {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 右侧详情 ── */
+.empty-detail {
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.detail {
+  padding: 26px 28px;
+}
+.d-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+}
+.created {
   font-size: 12px;
   color: var(--ink-3);
-  margin-bottom: 8px;
 }
-.overdue {
+.d-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 用文字链接而不是按钮：这里是次要操作，两个灰字比两个带框的按钮轻 */
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.link.danger:hover {
   color: var(--danger);
 }
-.pager {
+.sep {
+  color: var(--hairline);
+  font-size: 12px;
+}
+.d-title {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 6px 0 12px;
+  color: var(--ink);
+  word-break: break-word;
+}
+.d-pills {
   display: flex;
-  justify-content: center;
-  margin-top: 24px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pill-btn {
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.pill-btn:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+/* 当前状态：实底深灰，一眼看出"我现在是这个状态" */
+.pill-btn.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdfbf9;
+  cursor: default;
+}
+
+.d-desc {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink-2);
+  margin: 0 0 16px;
+  /* pre-wrap 保留用户输入的换行 */
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 进度块：左边大数字，右边日期 + 条 */
+.progress-block {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  padding: 4px 0 18px;
+}
+.pct {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.pct-num {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.pct-label {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.pct-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pct-dates {
+  display: flex;
+  justify-content: space-between;
+  /* 13px：11px 在这个位置上几乎读不出来，
+     而"开始 / 截止"是这一页唯一告诉用户"还有多久"的信息 */
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pct-dates .over {
+  color: var(--danger);
+  font-weight: 600;
+}
+.line {
+  border: none;
+  height: 1px;
+  background: var(--hairline);
+  margin: 0 0 14px;
+}
+
+/* ── 步骤 ── */
+.steps-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.steps-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.steps-hint {
+  font-size: 13px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.steps-empty {
+  font-size: 13px;
+  color: var(--ink-3);
+  margin: 0 0 16px;
+}
+.steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(50, 50, 50, 0.05);
+}
+.step:last-child {
+  border-bottom: none;
+}
+.step-text {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink);
+  word-break: break-word;
+  transition: color 0.15s;
+}
+/* ★ 勾掉之后：灰字 + 划线，一眼能看出做完了 */
+.step.done .step-text {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.add-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* 窄屏：左栏堆到上面，详情在下面 */
+@media (max-width: 1000px) {
+  .body {
+    grid-template-columns: 1fr;
+    /* ★ 必须把上面那行 minmax(0, 1fr) 撤掉：
+       单列时左右两栏变成上下两行，还留着一行 1fr 的话，
+       列表会占满高度，详情被压成一条缝 */
+    grid-template-rows: auto;
+    overflow-y: auto;
+  }
+  .list-col,
+  .detail-col {
+    overflow: visible;
+  }
 }
 </style>

@@ -8,7 +8,6 @@ const HomeView = () => import('@/views/HomeView.vue')
 // 懒加载：只有访问 /events 时才去下载这个页面的代码
 const EventsView = () => import('@/views/EventsView.vue')
 const PlansView = () => import('@/views/PlansView.vue')
-const PlanDetailView = () => import('@/views/PlanDetailView.vue')
 const CalendarView = () => import('@/views/CalendarView.vue')
 const SettingsView = () => import('@/views/SettingsView.vue')
 // 全部日程。列表页，不是一级入口，所以侧边栏里没有它
@@ -35,23 +34,18 @@ const router = createRouter({
         //   刷新和分享链接也还能定位到具体那一条。
         //   :id? 问号表示可选：/events 和 /events/101 都能匹配这条路由
         { path: 'events/:id?', name: 'events', component: EventsView, meta: { menu: 'events' } },
-        // 计划列表。不写 children，因为它和事件一样是平级模块
-        { path: 'plans', name: 'plans', component: PlansView, meta: { menu: 'plans' } },
+        // 计划。和事件页一样改成「主从布局」：右边是同一页里的详情面板。
+        // 地址形态保留 /plans/:id —— 首页那两处 router.push('/plans/' + id)
+        // 一行都不用改，刷新和分享链接也还能定位到具体那一条。
+        // :id? 问号表示可选：/plans 和 /plans/3 都能匹配这条路由
+        { path: 'plans/:id?', name: 'plans', component: PlansView, meta: { menu: 'plans' } },
         // 日历。meta.menu 用自己的值 'calendar'，
         // 侧边栏靠它判断高亮，不用管 URL 长什么样
         { path: 'calendar', name: 'calendar', component: CalendarView, meta: { menu: 'calendar' } },
         { path: 'settings', name: 'settings', component: SettingsView, meta: { menu: 'settings' } },
         // 全部日程。meta.menu 用 'home'：
         // 它属于"今天"这条线，停在 /day-plans 时侧边栏「今天」依然亮
-        { path: 'day-plans', name: 'day-plans', component: DayPlansView, meta: { menu: 'home' } },
-        // 计划详情。meta.menu 还是 'plans'，
-        // 这样停在 /plans/3 时侧边栏「计划」依然高亮
-        {
-          path: 'plans/:id',
-          name: 'plan-detail',
-          component: PlanDetailView,
-          meta: { menu: 'plans' }
-        }
+        { path: 'day-plans', name: 'day-plans', component: DayPlansView, meta: { menu: 'home' } }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }

@@ -46,7 +46,9 @@ export interface CreatePlanInput {
   title: string
   description?: string | null
   startDate?: string | null
-  dueDate?: string | null
+  // ★ 必填：不填后端直接 400。类型上也写成必填，
+  //   这样漏传时是编译期报错，而不是运行时弹红框
+  dueDate: string
   status?: PlanStatus
   // 只传内容，顺序就是数组顺序；sortOrder 由后端生成
   steps: string[]

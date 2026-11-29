@@ -93,3 +93,55 @@
   color: #fcfaf8;
   box-shadow: -1px 0 0 0 var(--ink);
 }
+
+/* ─────────────────────────────────────────────────────────────
+   进度条轨道
+   Element 默认用的是偏蓝的 #ebeef5，铺在米色的纸上会发灰绿，
+   和卡片里其他米色块格格不入。轨道统一换成 --beige-soft，
+   和 --beige 注释里写的"进度条轨道"对上
+   ───────────────────────────────────────────────────────────── */
+.el-progress-bar__outer {
+  background-color: var(--beige-soft);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   主从布局（事件页 / 计划页）的滚动列
+   两页共用这一套，改一处两边一起变，不会出现
+   "事件页的滚动条细、计划页的粗"这种不对齐
+
+   ★ min-height: 0 是必须的：这两个 div 是网格子项，
+     默认 min-height: auto 意味着"不能小于内容高度"，
+     内容一多它就被撑开，滚动条跑到外层 .content 上去，
+     于是"左边列表不滚、整页跟着滚"，右边详情也跟着滚走
+   ───────────────────────────────────────────────────────────── */
+.list-col,
+.detail-col {
+  min-height: 0;
+  /* Firefox / 新版 Chrome 的标准属性 */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(50, 50, 50, 0.28) transparent;
+}
+/* WebKit：10px 宽 + 2px 透明边框，实际露出的滑块是 6px，
+   比默认那条 15px 的灰色系统条轻，不会比卡片边框还抢眼 */
+.list-col::-webkit-scrollbar,
+.detail-col::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.list-col::-webkit-scrollbar-track,
+.detail-col::-webkit-scrollbar-track {
+  background: transparent;
+}
+.list-col::-webkit-scrollbar-thumb,
+.detail-col::-webkit-scrollbar-thumb {
+  background: rgba(50, 50, 50, 0.28);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  /* 让背景只画在 border 以内，圆角才不会出现一圈方角 */
+  background-clip: content-box;
+}
+.list-col::-webkit-scrollbar-thumb:hover,
+.detail-col::-webkit-scrollbar-thumb:hover {
+  background: rgba(50, 50, 50, 0.45);
+  background-clip: content-box;
+}

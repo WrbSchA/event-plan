@@ -7,16 +7,17 @@
     :close-on-click-modal="false"
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top"> 
-      <el-form-item label="标题" prop="title">
-        <el-input v-model="form.title" placeholder="想做成什么事" maxlength="200" show-word-limit />
+      <el-form-item label="目标" prop="title">
+        <el-input v-model="form.title" placeholder="想做成什么事" maxlength="25" show-word-limit />
       </el-form-item>
 
       <el-form-item label="描述" prop="description">
         <el-input
          v-model="form.description"
          type="textarea"
-         :rows="2"
-         maxlength="5000"
+         :rows="3"
+         maxlength="200"
+         show-word-limit
          placeholder="可以不填" />
       </el-form-item>
 
@@ -28,14 +29,16 @@
             v-model="form.startDate"
             type="date"
             value-format="YYYY-MM-DD"
-            placeholder="可以不填" />
+            placeholder="默认今天" />
         </el-form-item>
-        <el-form-item label="截止日期" class="date-item">
+        <!-- 截止日期必填：prop + rules 里的 dueDate 才会出现红色星号 -->
+        <el-form-item label="截止日期" prop="dueDate" class="date-item">
           <el-date-picker
             v-model="form.dueDate"
             type="date"
             value-format="YYYY-MM-DD"
-            placeholder="可以不填" />
+            :disabled-date="beforeStart"
+            placeholder="必填" />
         </el-form-item>
       </div>
 
@@ -114,7 +117,26 @@ const form = reactive({
 })
 
 const rules: FormRules = {
-  title: [{ required: true, message: '请填标题', trigger: 'blur' }],
+  title: [{ required: true, message: '请填写目标', trigger: 'blur' }],
+  // ★ 必填规则挂在 dueDate 上，element 才会给这个 label 画红色星号
+  dueDate: [{ required: true, message: '请选择截止日期', trigger: 'change' }],
+}
+
+// 本地日期字符串：'YYYY-MM-DD'
+// 不能用 toISOString().slice(0,10)：北京时间早上 8 点前会算成昨天
+function todayStr() {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// 截止日期不能早于开始日期。
+// 返回 true = 这一天被禁用
+function beforeStart(d: Date) {
+  if (!form.startDate) return false
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return key < form.startDate
 }
 
 function addStep() {
@@ -154,7 +176,10 @@ watch(visible, (open) => {
     // 新建：全部清空，回到初始状态
     form.title = ''
     form.description = ''
-    form.startDate = null
+    // ★ 开始日期默认填今天：用户不改就是"今天开始"，
+    //   和"选填"不矛盾 —— 选填指的是"可以改成别的日子或清空"，
+    //   而清空之后后端还会兜底成今天
+    form.startDate = todayStr()
     form.dueDate = null
     form.status = 'DOING'
     stepSeq = 1
@@ -193,11 +218,18 @@ async function onSubmit() {
       // ── 新建：和第七天一样
       // 空行不是错误，是"我不想填这一行"，所以过滤掉而不是报错
       const steps = form.steps.map((s) => s.content.trim()).filter(Boolean)
+      // ★ 这里必须再挡一次：校验规则挡的是"表单校验"，
+      //   而类型上 dueDate 是 string | null，不收窄就传不进去
+      const dueDate = form.dueDate
+      if (!dueDate) {
+        ElMessage.error('请选择截止日期')
+        return
+      }
       await createPlan({
         title: form.title,
         description: form.description || null,
         startDate: form.startDate,
-        dueDate: form.dueDate,
+        dueDate,
         status: form.status,
         steps,
       })

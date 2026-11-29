@@ -26,12 +26,16 @@ const listQuerySchema = z.object({
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD')
 
 const createPlanSchema = z.object({
-  title: z.string().trim().min(1, '计划标题不能为空').max(200, '计划标题最长 200 个字'),
-  description: z.string().max(5000, '描述最长 5000 个字').optional().nullable(),
+  title: z.string().trim().min(1, '目标不能为空').max(25, '目标最长 25 个字'),
+  description: z.string().max(200, '描述最长 200 个字').optional().nullable(),
 
-  // 起始日期都可以不填
+  // 开始日期可以不填：不填就由 service 落到"今天"（东八区的今天）
   startDate: z.preprocess(emptyToUndefined, dateString.optional()),
-  dueDate: z.preprocess(emptyToUndefined, dateString.optional()),
+  // ★ 截止日期必填。这里不再 .optional()，也不走 emptyToUndefined ——
+  //   传空字符串会被 regex 拒掉，正好把"没填"和"填错了"都挡在门外
+  dueDate: z
+    .string({ error: '请选择截止日期' })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD'),
 
   // 不传就默认「进行中」，和数据库的 @default(DOING) 保持一致
   status: statusSchema.default('DOING'),
@@ -55,8 +59,8 @@ const idSchema = z.coerce.number().int().positive()
 //      status 的 .default('DOING') 会让"只改标题"把状态重置成进行中
 //   ② steps 字段要是留下来，改标题就可能顺手把步骤清空
 const updatePlanSchema = z.object({
-  title: z.string().trim().min(1, '计划标题不能为空').max(200, '计划标题最长 200 个字').optional(),
-  description: z.string().max(5000, '描述最长 5000 个字').optional().nullable(),
+  title: z.string().trim().min(1, '目标不能为空').max(25, '目标最长 25 个字').optional(),
+  description: z.string().max(200, '描述最长 200 个字').optional().nullable(),
 
   // ★ 三态：undefined 不改 / null 清空 / 字符串 改
   //   这里不能用 emptyToUndefined 洗，那样"清空日期"就变成了"不改日期"，

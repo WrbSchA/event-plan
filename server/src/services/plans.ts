@@ -2,6 +2,8 @@
 import { Prisma, PlanStatus } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { AppError } from '../errors'
+// 东八区的今天。开始日期留空时用它兜底
+import { todayInChina } from '../lib/today'
 
 // ── 返回给前端的形状
 // 注意两个日期是 string | null，不是 Date
@@ -127,13 +129,18 @@ export type CreatePlanInput = {
   steps: string[]
 }
 export async function createPlan(userId: number, input: CreatePlanInput) {
+  // ★ 开始日期不填时落成"今天"。
+  //   用东八区的今天，不用 new Date()：服务器的时区可能是 UTC，
+  //   那样晚上 8 点建的计划会被记成"昨天开始"
+  const startDate = input.startDate ?? todayInChina()
+
   const plan = await prisma.plan.create({
     data: {
       // userId 永远来自登录态，永不从 body 取
       userId,
       title: input.title,
       description: input.description ?? null,
-      startDate: toDbDate(input.startDate),
+      startDate: toDbDate(startDate),
       dueDate: toDbDate(input.dueDate),
       status: input.status,
 
