@@ -7,7 +7,6 @@ import 'dotenv/config'
 import cookieParser from 'cookie-parser'
 import authRoutes from './routes/auth'
 import eventRoutes from './routes/events'
-import tagRoutes from './routes/tags'
 import planRoutes from './routes/plans'
 import { errorHandler } from './middlewares/error'
 import dayPlanRoutes from './routes/dayPlans'
@@ -26,7 +25,6 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes)
 app.use('/api/events', eventRoutes)
-app.use('/api/tags', tagRoutes)
 app.use('/api/plans', planRoutes)
 app.use('/api/day-plans', dayPlanRoutes)
 

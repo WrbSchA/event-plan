@@ -42,14 +42,17 @@
           <div class="items">
             <!-- 一格最多显示 3 条，多的折成"+N 更多" -->
             <span
-              v-for="e in dayEvents(c.key).slice(0, 3)"
-              :key="e.id"
+              v-for="slot in dayEvents(c.key).slice(0, 3)"
+              :key="slot.e.id"
               class="item"
-              :style="e.color ? { borderLeftColor: e.color } : {}"
-              :title="e.title"
-              @click.stop="openEvent(e.id)"
+              :class="{ cont: !slot.isStart }"
+              :style="{ borderLeftColor: TAG_COLOR[slot.e.tag] }"
+              :title="slot.e.title"
+              @click.stop="openEvent(slot.e.id)"
             >
-              {{ e.title }}
+              <!-- 跨天事件只有第一天显示标题，后面几天是一条空白色带。
+                   每天都把标题写一遍，一个三天的会议会把格子挤满 -->
+              <template v-if="slot.isStart">{{ slot.e.title }}</template>
             </span>
 
             <!-- ★ 用 button 而不是 span：
@@ -77,6 +80,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listCalendar, type CalendarEventItem } from '@/api/events'
+import { TAG_COLOR } from '@/constants/event'
 
 const route = useRoute()
 const router = useRouter()
@@ -106,18 +110,12 @@ function toDateKey(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-// 'YYYY-MM-DD' → 当天本地零点
-// ★ 不用 new Date('2026-11-01T00:00:00')：字符串解析依赖引擎实现，
-//   用年月日构造是明确的本意
-function startOfDay(key: string) {
+// 'YYYY-MM-DD' → 下一天。
+// 用 Date 的"借位"能力：new Date(2026, 10, 31) 会自动变成 12 月 1 日，
+// 跨月跨年都不用自己判
+function nextDay(key: string) {
   const [y, m, d] = key.split('-').map(Number)
-  return new Date(y!, m! - 1, d!, 0, 0, 0, 0)
-}
-
-// 'YYYY-MM-DD' → 当天本地最后一毫秒
-function endOfDay(key: string) {
-  const [y, m, d] = key.split('-').map(Number)
-  return new Date(y!, m! - 1, d!, 23, 59, 59, 999)
+  return toDateKey(new Date(y!, m! - 1, d! + 1))
 }
 
 // 当前看的是哪个月，'YYYY-MM'
@@ -173,22 +171,35 @@ const cells = computed(() => {
 
 const rows = computed(() => cells.value.length / 7)
 
-// ── 扁平事件数组 → { 'YYYY-MM-DD': 事件[] }
-// 用 computed 而不是在模板里 filter：模板里每格 filter 一次，
-// 42 格 × 每条事件 = 几百次遍历，而且每次重新渲染都重算
+// 一个格子里要画的东西：事件本身 + "这是不是它的第一天"
+// 跨天事件会在它覆盖的每一天各出现一次，只有第一天带标题
+type Slot = { e: CalendarEventItem; isStart: boolean }
+
+// ── 把事件"铺"到它覆盖的每一天
+// 用 computed 而不是在模板里逐格过滤：
+// 42 格 × 每条事件 = 几百次遍历，而且每次重渲染都重算
 const byDate = computed(() => {
-  const map: Record<string, CalendarEventItem[]> = {}
+  const map: Record<string, Slot[]> = {}
   for (const e of events.value) {
-    const k = toDateKey(new Date(e.happenedAt))
-    const arr = map[k]
-    if (arr) arr.push(e)
-    else map[k] = [e]
+    const start = e.startDate
+    const end = e.endDate ?? start
+
+    let cur = start
+    // ★ 上限 60 天：万一有人建了一条跨几年的事件，
+    //   不设上限会把内存铺满（也让日历卡死）
+    for (let guard = 0; guard < 60 && cur <= end; guard++) {
+      const slot: Slot = { e, isStart: cur === start }
+      const arr = map[cur]
+      if (arr) arr.push(slot)
+      else map[cur] = [slot]
+      cur = nextDay(cur)
+    }
   }
   return map
 })
 
 // 模板里查某天的事件。包一层是为了让模板不用写 `?? []`
-function dayEvents(key: string): CalendarEventItem[] {
+function dayEvents(key: string): Slot[] {
   return byDate.value[key] ?? []
 }
 
@@ -208,13 +219,12 @@ async function load() {
   const last = cells.value[cells.value.length - 1]
   if (!first || !last) return
 
-  const from = startOfDay(first.key).toISOString()
-  const to = endOfDay(last.key).toISOString()
-
+  // 直接传 'YYYY-MM-DD'：日期字段不带时分，
+  // 也就不需要再算"当天 0 点 / 23:59:59" 这种边界
   loading.value = true
   error.value = null
   try {
-    events.value = (await listCalendar(from, to)).list
+    events.value = (await listCalendar(first.key, last.key)).list
   } catch (e) {
     const err = e as { response?: { data?: { message?: string } } }
     error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
@@ -243,14 +253,14 @@ function openDay(key: string) {
   router.push({
     path: '/events',
     query: {
-      from: startOfDay(key).toISOString(),
-      to: endOfDay(key).toISOString(),
-      page: '1',
+      // 现在筛选参数就是日期本身，不用再转 ISO
+      from: key,
+      to: key,
     },
   })
 }
 
-// 点事件：进详情页（第五天做的）
+// 点事件：跳到事件页并选中这一条（详情在右侧面板里显示）
 function openEvent(id: number) {
   router.push(`/events/${id}`)
 }
@@ -408,6 +418,16 @@ watch(
 }
 .item:hover {
   background: var(--beige-soft);
+}
+/* 跨天事件的"后续天"：只留一条细色带，不写标题。
+   写标题的话，一个三天的会议会在三个格子里出现三次同样的字。
+   height 写 10px 而不是跟着行高走，是为了让它看起来像
+   "一条被拉长的带子"，而不是"一条空记录" */
+.item.cont {
+  height: 10px;
+  padding: 0 5px;
+  background: rgba(50, 50, 50, 0.03);
+  border-radius: 0 3px 3px 0;
 }
 /* 「+N 更多」：从"灰色小字"改成"可点的蓝色链接"。
    原来它是 var(--ink-3) 的静态文字，看起来只是计数，

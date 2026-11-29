@@ -22,7 +22,6 @@ model User {
 
   events Event[]
   plans  Plan[]
-  tags   Tag[]
   dayPlans DayPlan[]
 
   @@map("users")
@@ -33,42 +32,35 @@ model Event {
   userId     Int      @map("user_id")
   title      String   @db.VarChar(200)
   content    String?  @db.Text
-  happenedAt DateTime @map("happened_at")
-  category   String?  @db.VarChar(50)
+
+  // ── 时间：拆成"日期 + 可选的时分"，不存 DateTime
+  //   为什么不用 DateTime：MySQL 的 DATETIME 经 Prisma 出来是 Date 对象，
+  //   序列化时又会被时区咬一口（东八区凌晨会差一天，这是这个项目踩过三次的坑）。
+  //   拆成 DATE + 'HH:mm' 之后，任何时区下读出来都是同一个值。
+  //   'HH:mm' 定长补零，字典序就等于时间序，排序比较都不用转换。
+  startDate  DateTime @map("start_date") @db.Date          // 必填：哪天发生的
+  startTime  String?  @map("start_time") @db.VarChar(5)    // '14:00'；null = 没填具体时间
+  endDate    DateTime? @map("end_date") @db.Date           // 只有跨天事件才填
+  endTime    String?  @map("end_time") @db.VarChar(5)      // '16:30'；和 startTime 成对出现
+
+  // 发生地点：数据库层允许为空，是给以后的数据导入留余地；
+  // 表单层是必填的，这一条由 zod 和前端规则保证
+  location   String   @db.VarChar(100)
+
+  // 标签：固定四个值之一。存字符串而不是枚举类型，
+  // 是为了让"加一个标签"只改 zod 和前端常量，不用再迁移一次数据库
+  tag        String   @default("其他") @db.VarChar(10)
+  // 心情：同理，存中文键（开心/难过/生气/平静），颜文字由前端映射
+  mood       String   @default("开心") @db.VarChar(10)
+
   importance Int      @default(3) @db.SmallInt
   createdAt  DateTime @default(now()) @map("created_at")
 
-  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tags EventTag[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, happenedAt])
+  // 列表和日历都按"发生日期倒序 + 用户"查，索引跟着这个顺序建
+  @@index([userId, startDate])
   @@map("events")
-}
-
-model Tag {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @map("user_id")
-  name      String   @db.VarChar(30)
-  color     String   @default("#2563EB") @db.VarChar(7)
-  createdAt DateTime @default(now()) @map("created_at")
-
-  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  events EventTag[]
-
-  @@unique([userId, name])
-  @@map("tags")
-}
-
-model EventTag {
-  eventId Int @map("event_id")
-  tagId   Int @map("tag_id")
-
-  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, tagId])
-  @@index([tagId])
-  @@map("event_tags")
 }
 
 model Plan {

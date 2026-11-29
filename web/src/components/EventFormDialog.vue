@@ -1,61 +1,166 @@
 <template>
   <!-- :close-on-click-modal="false" 防止手滑点外面把填了一半的表单关掉 -->
-    <el-dialog
+  <el-dialog
     v-model="visible"
     :title="isEdit ? '编辑事件' : '新建事件'"
-    width="520px"
+    width="560px"
     :close-on-click-modal="false"
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
-      <el-form-item label="标题" prop="title">
-        <!-- prop 必须和 rules 里的键名一致，否则校验不生效 -->
+      <!-- ① 发生事件 -->
+      <el-form-item label="发生事件" prop="title">
         <el-input
           v-model="form.title"
           placeholder="一句话说清发生了什么"
-          maxlength="200"
+          maxlength="25"
           show-word-limit
         />
       </el-form-item>
 
-      <el-form-item label="发生时间" prop="happenedAt">
-        <!-- type="datetime" 才能同时选日期和时分；不给 value-format 就返回 Date -->
-        <el-date-picker
-          v-model="form.happenedAt"
-          type="datetime"
-          placeholder="选择日期和时间"
-          style="width: 100%"
-        />
-      </el-form-item>
+      <!-- ② 发生时间：单天/跨天 + 可选的起止时分 -->
+      <el-form-item label="发生时间" prop="startDate">
+        <div class="time-box">
+          <!-- 第一行：单天/跨天 + 日期（跨天是两个日期） -->
+          <div class="time-row">
+            <el-radio-group v-model="form.mode" size="small">
+              <el-radio-button value="single">单天</el-radio-button>
+              <el-radio-button value="range">跨天</el-radio-button>
+            </el-radio-group>
 
-      <el-form-item label="标签">
-        <!-- 下拉 + 就地新建按钮并排。flex 让按钮宽度固定、下拉吃掉剩余空间 -->
-        <div class="tag-field">
-          <!-- multiple 让 v-model 变成数组；:value 绑 id 而不是整个对象 -->
-          <el-select
-            v-model="form.tagIds"
-            multiple
-            placeholder="可以不选"
-            style="flex: 1"
-          >
-            <el-option v-for="t in tags" :key="t.id" :label="t.name" :value="t.id" />
-          </el-select>
-          <!-- 标签不属于任何事件，必须单独建：这里是先调 POST /api/tags，
-               成功了再把它塞进下拉并选中，不是"等保存事件时一起提交" -->
-          <el-button :loading="creatingTag" @click="onCreateTag">+ 新建</el-button>
+            <el-date-picker
+              v-model="form.startDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              placeholder="选择日期"
+              class="date-pick"
+            />
+
+            <!-- 只有跨天模式才出现第二个日期。
+                 这样"两个日期框"本身就是跨天的视觉表达，不用读文字 -->
+            <template v-if="form.mode === 'range'">
+              <span class="tilde">—</span>
+              <el-date-picker
+                v-model="form.endDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="结束日期"
+                :disabled-date="beforeStart"
+                class="date-pick"
+              />
+            </template>
+          </div>
+
+          <!-- 第二行：具体时间开关 + 展开后的起止时间 -->
+          <div class="time-row">
+            <el-button link class="toggle-time" @click="toggleTime">
+              {{ form.withTime ? '− 收起具体时间' : '+ 添加具体时间' }}
+            </el-button>
+
+            <template v-if="form.withTime">
+              <el-time-select
+                v-model="form.startTime"
+                start="00:00"
+                end="23:45"
+                step="00:15"
+                placeholder="开始"
+                class="time-pick"
+              />
+              <span class="tilde">—</span>
+              <el-time-select
+                v-model="form.endTime"
+                start="00:00"
+                end="23:45"
+                step="00:15"
+                placeholder="结束（可空）"
+                class="time-pick"
+              />
+            </template>
+          </div>
+
+          <p class="hint">
+            {{ timeHint }}
+          </p>
         </div>
       </el-form-item>
 
-      <el-form-item label="重要度">
-        <!-- el-rate 的 v-model 是 number，正好对上 importance -->
-        <el-rate v-model="form.importance" :max="5" />
+      <!-- ③ 发生地点：三个常用地点 + 输入框 -->
+      <el-form-item label="发生地点" prop="location">
+        <div class="place-box">
+          <!-- 点 chip 是"覆盖"输入框，不是追加：
+               用户点「学校」的意思是"就在学校"，不是"学校+原来输入的字"。
+               覆盖之后还能继续编辑，比如改成「学校图书馆三楼」 -->
+          <div class="chips">
+            <button
+              v-for="p in PLACES"
+              :key="p"
+              type="button"
+              class="chip"
+              :class="{ on: form.location === p }"
+              @click="form.location = p"
+            >
+              {{ p }}
+            </button>
+          </div>
+          <el-input
+            v-model="form.location"
+            placeholder="比如：学校图书馆三楼"
+            maxlength="50"
+            show-word-limit
+          />
+        </div>
       </el-form-item>
 
-      <el-form-item label="正文">
+      <!-- ④ 标签：四个固定选项，默认「学习」 -->
+      <el-form-item label="标签">
+        <div class="chips">
+          <button
+            v-for="t in EVENT_TAGS"
+            :key="t"
+            type="button"
+            class="chip"
+            :class="{ on: form.tag === t }"
+            @click="form.tag = t"
+          >
+            <span class="dot" :style="{ background: TAG_COLOR[t] }" />{{ t }}
+          </button>
+        </div>
+      </el-form-item>
+
+      <!-- ⑤ 重要度：五颗星 -->
+      <el-form-item label="重要度">
+        <!-- el-rate 默认是金黄色 #F7BA2A，在米色纸上像贴了张便利贴。
+             用米色往深调出来的暖棕，未点亮用发丝线的颜色 -->
+        <el-rate
+          v-model="form.importance"
+          :max="5"
+          :colors="RATE_COLORS"
+          void-color="#E6DED8"
+        />
+      </el-form-item>
+
+      <!-- ⑥ 心情：四个颜文字 -->
+      <el-form-item label="心情">
+        <div class="chips">
+          <button
+            v-for="m in EVENT_MOODS"
+            :key="m.key"
+            type="button"
+            class="chip mood"
+            :class="{ on: form.mood === m.key }"
+            @click="form.mood = m.key"
+          >
+            <span class="face">{{ m.face }}</span>{{ m.key }}
+          </button>
+        </div>
+      </el-form-item>
+
+      <!-- ⑦ 详情 -->
+      <el-form-item label="详情">
         <el-input
           v-model="form.content"
           type="textarea"
-          :rows="3"
-          maxlength="5000"
+          :rows="4"
+          maxlength="1000"
           show-word-limit
           placeholder="可以不填"
         />
@@ -72,152 +177,218 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-// FormInstance 是 el-form 的实例类型，FormRules 是校验规则的类型
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { createEvent,updateEvent,type EventItem } from '@/api/events'
-import { createTag, listTags, type TagItem } from '@/api/tags'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import {
+  createEvent,
+  updateEvent,
+  type CreateEventInput,
+  type EventItem,
+} from '@/api/events'
+import {
+  EVENT_MOODS,
+  EVENT_TAGS,
+  TAG_COLOR,
+  monthDay,
+  type EventMood,
+  type EventTag,
+} from '@/constants/event'
 
 // defineModel 是 Vue 3.4+ 的语法糖：
-// 父组件写 <EventFormDialog v-model="visible" />，这里就能直接读写 visible
-// 它等价于 props.modelValue + emit('update:modelValue')，但不用手写
+// 父组件写 <EventFormDialog v-model="visible" />，这里就能直接读写
 const visible = defineModel<boolean>({ required: true })
-// 父组件什么都不传 / 传 null → 新建模式
-// 父组件传了一条事件 → 编辑模式
-// 用一个 prop 表达两种模式，比再加一个 mode: 'create' | 'edit' 更不容易出现
-// "mode 说 edit 但 event 是 null"这种矛盾状态
+// 传了一条事件 = 编辑模式，什么都不传 = 新建模式
 const props = defineProps<{ event?: EventItem | null }>()
-// isEdit 从 prop 算出来，不额外维护一份布尔值——避免两份状态打架
 const isEdit = computed(() => Boolean(props.event))
-const emit = defineEmits<{ saved: [] }>()   // 新建和编辑都算"保存"
-// 四个状态
-const formRef = ref<FormInstance>()
-const submitting = ref(false)  //控制按钮 loading + 防重复提交
-const creatingTag = ref(false)  // 单独一个 loading：建标签和存事件是两件事
-const tags = ref<TagItem[]>([])  //下拉框选项
+// ★ 把保存后的那条事件回传给父组件：
+//   父组件要靠 id 决定"保存完选中哪一条"，
+//   只 emit 一个空信号的话，它得再去列表里猜哪条是新的
+const emit = defineEmits<{ saved: [event: EventItem] }>()
 
-// reactive 让整个对象变成响应式，v-model 才能双向绑定到每个字段
+const formRef = ref<FormInstance>()
+const submitting = ref(false)
+
+// 地点快捷选项：用户 80% 的事件发生在这三个地方
+const PLACES = ['学校', '公司', '家']
+// 星星的三档颜色（Element 会按 value 取中间那档，这里三档同色）
+const RATE_COLORS = ['#A99584', '#A99584', '#A99584']
+
 const form = reactive({
   title: '',
-  content: '',
-  happenedAt: new Date(),
+  mode: 'single' as 'single' | 'range',
+  withTime: false,
+  // ★ 日期用字符串（'YYYY-MM-DD'）而不是 Date：
+  //   el-date-picker 配 value-format="YYYY-MM-DD" 时 v-model 就是字符串，
+  //   全程不碰 Date，也就不会有时区把日期挪一天的问题
+  startDate: '',
+  endDate: '',
+  startTime: '',
+  endTime: '',
+  location: '',
+  tag: '学习' as EventTag,
+  mood: '开心' as EventMood,
   importance: 3,
-  // 断言成 number[]，否则 TS 会推成 never[]，:value 绑不上去
-  tagIds: [] as number[],
+  content: '',
 })
 
-// 前端校验规则：只为体验，不是安全边界
+// 日期规则：
+// 跨天时结束日期是必填的，而且不能早于开始日期。
+// 用 validator 而不是两个独立规则，因为"结束日期合不合法"取决于开始日期
 const rules: FormRules = {
-  // trigger: 'blur'失焦时校验
-  title: [{ required: true, message: '请填标题', trigger: 'blur' }],
-  // 变化时校验
-  happenedAt: [{ required: true, message: '请选择时间', trigger: 'change' }],
+  title: [{ required: true, message: '请填写发生事件', trigger: 'blur' }],
+  startDate: [{ required: true, message: '请选择日期', trigger: 'change' }],
+  location: [{ required: true, message: '请填写发生地点', trigger: 'blur' }],
 }
-// 每次打开弹窗时，决定表单里填什么
+
+// 跨天时，早于开始日期的日子不可选。
+// disabled-date 收到的是"本地零点"的 Date，所以用本地构造来比
+function beforeStart(d: Date): boolean {
+  if (!form.startDate) return false
+  const [y, m, dd] = form.startDate.split('-').map(Number)
+  return d.getTime() < new Date(y!, m! - 1, dd!).getTime()
+}
+
+// 时间框下面那行小字：把"现在这一组值会被理解成什么"实时告诉用户。
+// 这一行省掉了三种显示规则的文档，也让用户能自查填对没
+const timeHint = computed(() => {
+  if (!form.startDate) return '先选日期'
+  const day = monthDay(form.startDate)
+  if (form.mode === 'range') {
+    if (!form.endDate) return '跨天事件需要选结束日期'
+    const end = monthDay(form.endDate)
+    if (!form.withTime) return `${day} – ${end}（跨天）`
+    if (!form.startTime) return '打开具体时间后，开始时间必填'
+    return `${day} ${form.startTime} – ${end}${form.endTime ? ' ' + form.endTime : ''}`
+  }
+  if (!form.withTime) return `${day}（全天）`
+  if (!form.startTime) return '打开具体时间后，开始时间必填'
+  return form.endTime
+    ? `${day} ${form.startTime}–${form.endTime}`
+    : `${day} ${form.startTime}`
+})
+
+// 打开/收起具体时间。
+// 收起时要把时间清空，否则用户看着"没有具体时间"，
+// 保存出去的却是上一次填的 14:00 —— 这种"看不见的脏数据"最难查
+function toggleTime() {
+  form.withTime = !form.withTime
+  if (!form.withTime) {
+    form.startTime = ''
+    form.endTime = ''
+  }
+}
+
+// 每次打开弹窗时决定表单里填什么
 function fillForm() {
   const e = props.event
+  // 清掉上一次校验留下的红字，否则会出现"改完了红字还在"
+  formRef.value?.clearValidate()
 
-  if (e) {
-    // 编辑模式：把已有数据回填进去
-    form.title = e.title
-    form.content = e.content ?? ''          // null → ''，不然输入框会显示 "null"
-    // ★ 关键：后端给的是 ISO 字符串，日期组件要 Date 对象
-    //   直接塞字符串进去，日期框会是空白的（而且你还以为数据丢了）
-    form.happenedAt = new Date(e.happenedAt)
-    form.importance = e.importance
-    // 标签在 event 里是对象数组，表单里只要 id 数组
-    form.tagIds = e.tags.map((t) => t.id)
-  } else {
-    // 新建模式：清空
+  if (!e) {
+    // 新建：日期默认今天，标签默认学习，心情默认开心（都是使用频率最高的）
+    const d = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
     form.title = ''
-    form.content = ''
-    form.happenedAt = new Date()
+    form.mode = 'single'
+    form.withTime = false
+    form.startDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    form.endDate = ''
+    form.startTime = ''
+    form.endTime = ''
+    form.location = ''
+    form.tag = '学习'
+    form.mood = '开心'
     form.importance = 3
-    form.tagIds = []
+    form.content = ''
+    return
   }
 
-  // 清掉上一次校验留下的红字，否则"改完了红字还在"
-  formRef.value?.clearValidate()
+  // 编辑：把已有数据回填
+  form.title = e.title
+  form.mode = e.endDate ? 'range' : 'single'
+  form.withTime = Boolean(e.startTime)
+  form.startDate = e.startDate
+  form.endDate = e.endDate ?? ''
+  form.startTime = e.startTime ?? ''
+  form.endTime = e.endTime ?? ''
+  form.location = e.location
+  form.tag = e.tag
+  form.mood = e.mood
+  form.importance = e.importance
+  form.content = e.content ?? '' // null → ''，不然输入框里会显示 "null"
 }
 
-// 监听"弹窗打开"这件事。
-// 三个设计点：
-//   1. 每次打开都重置表单，不然上次的内容还留着
-//   2. 只在第一次打开时拉标签（tags.length 判断），避免每次开都请求
-//   3. 拉取失败不阻塞弹窗，用户仍然可以只填标题就保存
-watch(visible, async (open) => {
-  if (!open) return
-  fillForm()                                  
-  if (tags.value.length > 0) return
-  try {
-    tags.value = (await listTags()).list
-  } catch {
-    /* 拦截器已经提示过了，这里不重复弹 */
-  }
+// 只在打开时重置，关闭时不动（关闭动画期间还要渲染内容，
+// 立刻清空会让用户看到表单"闪一下变空"）
+watch(visible, (open) => {
+  if (open) fillForm()
 })
 
-// 就地新建标签
-// ★ 这是"立即落库"，不是"随事件一起提交"：点确定的那一刻标签就已经进库了，
-//   之后你点「取消」关掉弹窗，这个标签也会留在库里（可能变成没人用的孤儿标签）。
-//   这是常见取舍——标签是可复用资源，下次还能选。
-async function onCreateTag() {
-  let name = ''
-  try {
-    // ElMessageBox.prompt 返回的是 Promise；用户点「取消」会 reject，
-    // 所以必须 try/catch，否则控制台会冒一个 Uncaught (in promise)
-    const res = await ElMessageBox.prompt('给标签起个名字', '新建标签', {
-      inputPattern: /^\S.{0,19}$/,        // 1~20 个字，且不能以空格开头
-      inputErrorMessage: '1~20 个字，不能以空格开头',
-      confirmButtonText: '创建',
-      cancelButtonText: '取消',
-    })
-    name = res.value.trim()
-  } catch {
-    return   // 用户取消，什么都不做
-  }
-
-  creatingTag.value = true
-  try {
-    const { tag } = await createTag({ name })
-    // 塞进下拉选项，并直接选中——用户点「新建」显然就是想用它
-    tags.value.push(tag)
-    form.tagIds.push(tag.id)
-  } catch {
-    /* 重名会返回 409，拦截器已经弹过提示，这里不重复弹 */
-  } finally {
-    creatingTag.value = false
-  }
-}
-
 async function onSubmit() {
-  // 双保险：按钮虽然有 loading，但回车键也可能触发
+  // 双保险：按钮有 loading，但回车也可能触发
   if (submitting.value) return
 
-  // validate() 校验不通过会 reject，用 catch 转成 false
   const ok = await formRef.value?.validate().catch(() => false)
   if (!ok) return
 
-    // 两种模式只在这里分叉，其余（校验、转换、错误处理）完全共用
-  const payload = {
-    title: form.title,
-    content: form.content || null,
-    happenedAt: new Date(form.happenedAt).toISOString(),
+  // 跨天的额外校验：这三条不适合写在 rules 里（它们跨两个字段），
+  // 与其写三个笨重的 validator，不如在这里集中判一次
+  if (form.mode === 'range') {
+    if (!form.endDate) {
+      ElMessage.warning('跨天事件要选结束日期')
+      return
+    }
+    if (form.endDate < form.startDate) {
+      // 字符串比较对 'YYYY-MM-DD' 就是日期比较
+      ElMessage.warning('结束日期不能早于开始日期')
+      return
+    }
+    if (form.endDate === form.startDate) {
+      // 同一天其实不算跨天，直接纠正成单天，比报错友好
+      form.mode = 'single'
+      form.endDate = ''
+    }
+  }
+
+  if (form.withTime) {
+    if (!form.startTime) {
+      ElMessage.warning('请选择开始时间')
+      return
+    }
+    // 同一天、都填了时间 → 结束必须晚于开始
+    if (!form.endDate && form.endTime && form.endTime <= form.startTime) {
+      ElMessage.warning('结束时间要晚于开始时间')
+      return
+    }
+  }
+
+  // 组装请求体。★ 所有"可选但为空"的字段统一传 null，
+  // 不传 ''：后端 zod 只认 null / 省略，'' 会被判成格式错误
+  const payload: CreateEventInput = {
+    title: form.title.trim(),
+    content: form.content.trim() || null,
+    startDate: form.startDate,
+    startTime: form.withTime ? form.startTime : null,
+    endDate: form.mode === 'range' ? form.endDate : null,
+    // 结束时间只在"打开了具体时间且填了"时提交，
+    // 否则会变成"14:00 到空字符串"
+    endTime: form.withTime && form.endTime ? form.endTime : null,
+    location: form.location.trim(),
+    tag: form.tag,
+    mood: form.mood,
     importance: form.importance,
-    tagIds: form.tagIds,
   }
 
   submitting.value = true
   try {
     const current = props.event
-    if (current) {
-      await updateEvent(current.id, payload)   // 编辑：带上 id
-    } else {
-      await createEvent(payload)               // 新建
-    }
-    ElMessage.success(isEdit.value ? '已保存' : '已添加')
+    const res = current
+      ? await updateEvent(current.id, payload)
+      : await createEvent(payload)
+    ElMessage.success(current ? '已保存' : '已添加')
     visible.value = false
-    emit('saved')                              // ← 原来是 emit('created')
+    emit('saved', res.event)
   } catch {
-    /* 拦截器已经弹了错误提示，这里保持弹窗打开，让用户改 */
+    // 拦截器已经弹过提示，这里保持弹窗打开，让用户改
   } finally {
     submitting.value = false
   }
@@ -225,11 +396,93 @@ async function onSubmit() {
 </script>
 
 <style scoped>
-/* 下拉框吃掉剩余宽度，「+ 新建」按钮保持自己的宽度 */
-.tag-field {
-  display: flex;
-  gap: 8px;
+/* ── 时间区：两行竖排 ── */
+.time-box {
   width: 100%;
 }
-</style>
+.time-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* 第二行和第一行之间留一点距离，否则两组控件会连成一片 */
+.time-row + .time-row {
+  margin-top: 8px;
+}
+.date-pick {
+  width: 148px;
+}
+.time-pick {
+  width: 118px;
+}
+.tilde {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.toggle-time {
+  font-size: 12px;
+  padding: 0;
+}
+.hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+  /* 等宽数字：时间变化时这行字不会左右抖 */
+  font-variant-numeric: tabular-nums;
+}
 
+/* ── 地点 / 标签 / 心情：统一的 chip 组 ── */
+.place-box {
+  width: 100%;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--surface);
+  /* 用发丝线而不是深色边：四个并排的深色边框会抢走表单本身 */
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.chip:hover {
+  border-color: var(--ink-3);
+}
+/* 选中态：深灰实底 + 米白字，和侧边栏选中项同一套语言 */
+.chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fdfbf9;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+/* 选中时小圆点要变浅，否则深色点压在深色底上看不见 */
+.chip.on .dot {
+  background: #fdfbf9 !important;
+}
+
+/* 颜文字：等宽字体让 >u< / T-T / `^´ / ·-· 四个宽度一致 */
+.mood .face {
+  font-family: ui-monospace, Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  letter-spacing: -0.2px;
+}
+</style>

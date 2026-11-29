@@ -7,7 +7,6 @@ const AppLayout = () => import('@/layouts/AppLayout.vue')
 const HomeView = () => import('@/views/HomeView.vue')
 // 懒加载：只有访问 /events 时才去下载这个页面的代码
 const EventsView = () => import('@/views/EventsView.vue')
-const EventDetailView = () => import('@/views/EventDetailView.vue')
 const PlansView = () => import('@/views/PlansView.vue')
 const PlanDetailView = () => import('@/views/PlanDetailView.vue')
 const CalendarView = () => import('@/views/CalendarView.vue')
@@ -29,7 +28,13 @@ const router = createRouter({
         //   详情页和列表页属于同一个菜单，所以两者的 menu 都写 'events'
         //   侧边栏只看这个字段，不再依赖 URL 前缀去猜
         { path: '', name: 'home', component: HomeView, meta: { menu: 'home' } },
-        { path: 'events', name: 'events', component: EventsView, meta: { menu: 'events' } },
+        // ★ 事件页改成"主从布局"后，详情不再是独立页面，
+        //   而是同一个页面右侧的面板。
+        //   但地址形态保留 /events/:id —— 这样首页「今日事件」「最近记录」
+        //   那两处 router.push('/events/' + id) 一行都不用改，
+        //   刷新和分享链接也还能定位到具体那一条。
+        //   :id? 问号表示可选：/events 和 /events/101 都能匹配这条路由
+        { path: 'events/:id?', name: 'events', component: EventsView, meta: { menu: 'events' } },
         // 计划列表。不写 children，因为它和事件一样是平级模块
         { path: 'plans', name: 'plans', component: PlansView, meta: { menu: 'plans' } },
         // 日历。meta.menu 用自己的值 'calendar'，
@@ -46,12 +51,6 @@ const router = createRouter({
           name: 'plan-detail',
           component: PlanDetailView,
           meta: { menu: 'plans' }
-        },
-        {
-          path: 'events/:id',
-          name: 'event-detail',
-          component: EventDetailView,
-          meta: { menu: 'events' }
         }
       ]
     },

@@ -119,8 +119,10 @@
                     class="row"
                     @click="router.push(`/events/${e.id}`)"
                   >
-                    <span class="time">{{ timeOf(e.happenedAt) }}</span>
-                    <span class="dot" :style="{ background: e.tags[0]?.color ?? '#c8c8cd' }" />
+                    <!-- 没填具体时间的事件显示"全天"，
+                         而不是硬凑一个 00:00（那会被误读成凌晨发生） -->
+                    <span class="time">{{ e.startTime ?? '全天' }}</span>
+                    <span class="dot" :style="{ background: TAG_COLOR[e.tag] }" />
                     <span class="text">{{ e.title }}</span>
                   </li>
                 </ul>
@@ -182,8 +184,8 @@
                   class="row"
                   @click="router.push(`/events/${e.id}`)"
                 >
-                  <span class="recent-date">{{ shortDate(e.happenedAt) }}</span>
-                  <span class="dot" :style="{ background: e.tags[0]?.color ?? '#c8c8cd' }" />
+                  <span class="recent-date">{{ shortDateKey(e.startDate) }}</span>
+                  <span class="dot" :style="{ background: TAG_COLOR[e.tag] }" />
                   <span class="text">{{ e.title }}</span>
                 </li>
               </ul>
@@ -225,6 +227,7 @@ import { listEvents, type EventItem } from '@/api/events'
 import { listPlans, type PlanItem } from '@/api/plans'
 import { getDayPlan, toggleDayPlanItem, type DayPlanItem } from '@/api/dayPlans'
 import DayPlanDialog from '@/components/DayPlanDialog.vue'
+import { TAG_COLOR } from '@/constants/event'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -351,13 +354,12 @@ function dueLabel(p: PlanItem) {
 }
 
 // ── 时间格式化
-function timeOf(iso: string) {
-  const d = new Date(iso)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-function shortDate(iso: string) {
-  const d = new Date(iso)
-  return `${d.getMonth() + 1}/${d.getDate()}`
+// 'YYYY-MM-DD' → '11/26'。
+// ★ 直接切字符串，不 new Date()：日期没有时刻，
+//   转成 Date 再取月日会被时区影响
+function shortDateKey(key: string) {
+  const [, m, d] = key.split('-')
+  return `${Number(m)}/${Number(d)}`
 }
 
 // ── 勾选 / 取消勾选
@@ -379,12 +381,14 @@ async function load() {
   loading.value = true
   error.value = null
 
-  const now = new Date()
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
-  const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
-  // 近 7 天：从 7 天前的 0 点 到 昨天 23:59:59（不含今天）
-  const weekAgo = new Date(dayStart.getTime() - 7 * 86400000)
-  const yesterdayEnd = new Date(dayStart.getTime() - 1)
+  // ★ 日期筛选现在只用 'YYYY-MM-DD'：
+  //   事件的排序键是"发生日期"，不是时刻，所以不需要再算
+  //   "当天 00:00 / 23:59:59" 这种边界，也就不会有时区坑
+  const today = todayKey.value
+  // 近 7 天：7 天前 ~ 昨天（今天的事件在上面的卡片里已经列过了，
+  // 两块都列今天会让人以为系统重复显示了）
+  const weekAgo = toKey(new Date(Date.now() - 7 * 86400000))
+  const yesterday = toKey(new Date(Date.now() - 86400000))
 
   try {
     // 四个请求互不依赖，并行发，总耗时 = 最慢的那个
@@ -393,14 +397,14 @@ async function load() {
       listEvents({
         page: 1,
         size: 20,
-        from: dayStart.toISOString(),
-        to: dayEnd.toISOString()
+        from: today,
+        to: today
       }),
       listEvents({
         page: 1,
         size: 5,
-        from: weekAgo.toISOString(),
-        to: yesterdayEnd.toISOString()
+        from: weekAgo,
+        to: yesterday
       }),
       // size 50：一次拉够进行中的计划，前端再按"是否涵盖今天"筛。
       // 个人项目计划量很小，不值得为它再加一个日期筛选接口

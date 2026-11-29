@@ -1,6 +1,9 @@
 import { PrismaClient } from '@prisma/client'
 const prisma = new PrismaClient()
 
+// 这个脚本是最早期写的"全量演示数据"，现在事件字段变了，
+// 它只剩一个作用：从零建一个 demo 账号 + 20 条事件，方便看渲染。
+// 日常灌数据请用 seed-events.ts（它按邮箱填，可重复跑）
 async function main() {
   const user = await prisma.user.create({
     data: {
@@ -10,26 +13,29 @@ async function main() {
     },
   })
 
-  const tagSeeds = [
-    { name: '工作', color: '#2563EB' },
-    { name: '生活', color: '#1D9E75' },
-    { name: '读书', color: '#BA7517' },
-  ]
-  const tags = []
-  for (const t of tagSeeds) {
-    tags.push(await prisma.tag.create({ data: { ...t, userId: user.id } }))
-  }
+  const tags = ['学习', '生活', '工作', '其他'] as const
+  const moods = ['开心', '难过', '生气', '平静'] as const
 
   for (let i = 0; i < 20; i++) {
+    // 每条往前推一天：20 条覆盖最近 20 天
+    const d = new Date()
+    d.setDate(d.getDate() - i)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
     await prisma.event.create({
       data: {
         userId: user.id,
         title: `示例事件 ${i + 1}`,
         content: '这是 seed 生成的假数据，用来验证列表渲染。',
-        happenedAt: new Date(Date.now() - i * 86400000),
-        category: i % 2 === 0 ? '工作' : '生活',
+        // @db.Date 列：给 UTC 零点，避免时区把日期挪一天
+        startDate: new Date(`${key}T00:00:00.000Z`),
+        // 每三条里有一条不带具体时间
+        startTime: i % 3 === 0 ? null : `${pad(9 + (i % 8))}:00`,
+        location: ['学校', '公司', '家'][i % 3]!,
+        tag: tags[i % tags.length]!,
+        mood: moods[i % moods.length]!,
         importance: (i % 5) + 1,
-        tags: { create: [{ tagId: tags[i % tags.length]!.id }] },
       },
     })
   }
@@ -51,7 +57,7 @@ async function main() {
     })
   }
 
-  console.log('seed 完成：1 用户 / 3 标签 / 20 事件 / 1 计划 / 3 步骤')
+  console.log('seed 完成：1 用户 / 20 事件 / 1 计划 / 3 步骤')
 }
 
 main()
