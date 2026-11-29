@@ -273,10 +273,12 @@ watch(
   margin-bottom: 16px;
 }
 .title {
-  font-size: 20px;
-  font-weight: 500;
+  /* 26px / 600：和事件页标题同一档。
+     以前是 20px / 500，五个页面的标题大小各异，切页面会"跳一下" */
+  font-size: 26px;
+  font-weight: 600;
   margin: 0;
-  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
+  color: var(--ink);
 }
 .nav {
   display: flex;

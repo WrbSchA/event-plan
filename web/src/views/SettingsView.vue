@@ -22,7 +22,7 @@
         ref="profileRef"
         :model="profileForm"
         :rules="profileRules"
-        label-width="70px"
+        label-width="92px"
         class="form"
       >
         <el-form-item label="邮箱">
@@ -67,7 +67,7 @@
         ref="passwordRef"
         :model="passwordForm"
         :rules="passwordRules"
-        label-width="70px"
+        label-width="92px"
         class="form"
       >
         <el-form-item label="当前密码" prop="currentPassword">
@@ -321,6 +321,14 @@ async function onLogout() {
 </script>
 
 <style scoped>
+/* 表单标签禁止换行。
+   Element 的 label 默认允许折行，一旦标签字数超过 label-width 就会断成两行，
+   第二行还会因为右对齐跑到左边（就是"当前密 / 码"那种错位）。
+   ★ 这只是兜底：真正的修法是把 label-width 给够（见模板里的 92px） */
+:deep(.el-form-item__label) {
+  white-space: nowrap;
+}
+
 /* 标题行：和日历页同款，保证全站观感一致 */
 .head {
   display: flex;
@@ -331,11 +339,12 @@ async function onLogout() {
   margin-bottom: 16px;
 }
 .title {
-  font-size: 20px;
-  font-weight: 500;
+  /* 26px / 600：和事件页标题同一档。
+     以前是 20px / 500，五个页面的标题大小各异，切页面会"跳一下" */
+  font-size: 26px;
+  font-weight: 600;
   margin: 0;
-  /* 和「日历」「事件」同款字阴影 */
-  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
+  color: var(--ink);
 }
 .sub {
   font-size: 13px;

@@ -221,10 +221,12 @@ watch(
   color: var(--ink);
 }
 .title {
-  font-size: 20px;
-  font-weight: 500;
+  /* 26px / 600：和其它四个页面统一（原本 20px / 500，
+     切页面时标题会突然变小） */
+  font-size: 26px;
+  font-weight: 600;
   margin: 0;
-  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
+  color: var(--ink);
 }
 .count {
   font-size: 13px;

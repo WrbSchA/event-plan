@@ -417,10 +417,12 @@ onMounted(async () => {
   margin-bottom: 20px;
 }
 .title {
-  font-size: 25px;
-  font-weight: 500;
+  /* 26px / 600：五个页面统一。原来这里是 25px / 500 还带字阴影，
+     其它页是 20px / 500，切一次页面标题就变一次大小 */
+  font-size: 26px;
+  font-weight: 600;
   margin: 0;
-  text-shadow: 0 2px 4px rgba(67, 2, 2, 0.35);
+  color: var(--ink);
 }
 .count {
   font-size: 13px;
