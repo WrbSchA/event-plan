@@ -10,6 +10,38 @@
       </div>
     </header>
 
+    <!-- 常驻表单：选中哪一天，这里就编辑哪一天的重要日子
+         为什么不放在格子里做内联输入：
+           ① 格子单击已经是"选中"，再放输入框就有两个动作抢同一块区域
+           ② 42 个格子里塞 input，Tab 序列和手机键盘都会遭殃
+           ③ 表单挪到上面，修改和删除有了固定的位置，不用去格子里找 -->
+    <div class="mile-bar">
+      <el-date-picker
+        v-model="form.date"
+        type="date"
+        value-format="YYYY-MM-DD"
+        :clearable="false"
+        placeholder="选一天"
+        class="mile-date"
+        @change="onDatePick"
+      />
+      <el-input
+        v-model="form.title"
+        class="mile-title"
+        maxlength="12"
+        placeholder="重要日子，例如 英语六级"
+        clearable
+        @keyup.enter="save"
+      />
+      <el-checkbox v-model="form.yearly" class="mile-yearly">每年</el-checkbox>
+      <el-button type="primary" :disabled="!canSave" :loading="saving" @click="save">
+        保存
+      </el-button>
+      <!-- 删除只在"载入已有条目"时出现。
+           对着空表单放一个删除按钮，用户第一反应是"删的是什么" -->
+      <el-button v-if="editingId !== null" class="mile-del" @click="remove">删除</el-button>
+    </div>
+
     <!-- 出错：日历没有"空态"，因为它永远有 30 个格子。
          所以只需要"加载失败"这一种表现，不需要骨架屏（格子本身就是骨架） -->
     <div v-if="error" class="panel state">
@@ -28,47 +60,45 @@
            用 grid 而不是 table：格子宽度自动均分，加事件不用管对齐 -->
       <div
         class="grid"
-        :style="{ gridTemplateRows: `repeat(${rows}, minmax(92px, auto))` }"
+        :style="{ gridTemplateRows: `repeat(${rows}, minmax(84px, auto))` }"
       >
         <div
           v-for="c in cells"
           :key="c.key"
           class="cell"
-          :class="{ out: !c.inMonth, today: c.key === todayKey }"
-          @click="openDay(c.key)"
+          :class="{ out: !c.inMonth, today: c.key === todayKey, sel: c.key === selected }"
+          @click="selectDay(c.key)"
         >
-          <span class="day">{{ c.day }}</span>
+          <!-- 日期数字 + 农历小字同一行：
+               和平常的日历一样，数字是主角，农历是备注 -->
+          <div class="dayline">
+            <span class="day">{{ c.day }}</span>
+            <span v-if="c.lunar" class="lunar" :class="c.lunarKind">{{ c.lunar }}</span>
+          </div>
 
           <div class="items">
-            <!-- 一格最多显示 3 条，多的折成"+N 更多" -->
+            <!-- 重要日子：一格最多两条，多的让用户点开那天看。
+                 两条以上会把格子撑高，整行跟着变，比"少显示一条"更难看 -->
             <span
-              v-for="slot in dayEvents(c.key).slice(0, 3)"
-              :key="slot.e.id"
-              class="item"
-              :class="{ cont: !slot.isStart }"
-              :style="{ borderLeftColor: TAG_COLOR[slot.e.tag] }"
-              :title="slot.e.title"
-              @click.stop="openEvent(slot.e.id)"
+              v-for="m in dayMilestones(c.key).slice(0, 2)"
+              :key="m.id"
+              class="mile"
+              :title="m.title + (m.yearly ? '（每年）' : '')"
+              @click.stop="pick(m)"
             >
-              <!-- 跨天事件只有第一天显示标题，后面几天是一条空白色带。
-                   每天都把标题写一遍，一个三天的会议会把格子挤满 -->
-              <template v-if="slot.isStart">{{ slot.e.title }}</template>
+              {{ m.title }}
             </span>
 
-            <!-- ★ 用 button 而不是 span：
-                 它现在是真的可点的（点它 = 看这一天全部），
-                 span 不能 Tab 到、也没有默认的可点语义。
-                 @click.stop 是必须的：它在 .cell 内部，
-                 不阻止冒泡会同时触发格子的 openDay，虽然结果一样，
-                 但那样"点事件条"和"点 +N"就分不开了 -->
-            <button
-              v-if="dayEvents(c.key).length > 3"
-              type="button"
-              class="more"
+            <!-- 事件从"一条条铺开"退成一行计数。
+                 它还在，但不再和重要日子抢同一块位置；
+                 点它仍然是原来的行为：去事件页筛这一天 -->
+            <span
+              v-if="dayEvents(c.key).length"
+              class="ev-count"
               @click.stop="openDay(c.key)"
             >
-              +{{ dayEvents(c.key).length - 3 }} 更多
-            </button>
+              · {{ dayEvents(c.key).length }} 个事件
+            </span>
           </div>
         </div>
       </div>
@@ -77,10 +107,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { listCalendar, type CalendarEventItem } from '@/api/events'
-import { TAG_COLOR } from '@/constants/event'
+import {
+  createMilestone,
+  deleteMilestone,
+  listMilestones,
+  updateMilestone,
+  type MilestoneItem,
+} from '@/api/milestones'
+import { dayInfo, type DayKind } from '@/utils/lunar'
+import { occurrencesBetween, type Occurrence } from '@/utils/milestone'
 
 const route = useRoute()
 const router = useRouter()
@@ -108,14 +147,6 @@ function toMonthKey(y: number, m1: number) {
 //   东八区凌晨 0~8 点的事件，UTC 还停在前一天，会整整错一天
 function toDateKey(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-// 'YYYY-MM-DD' → 下一天。
-// 用 Date 的"借位"能力：new Date(2026, 10, 31) 会自动变成 12 月 1 日，
-// 跨月跨年都不用自己判
-function nextDay(key: string) {
-  const [y, m, d] = key.split('-').map(Number)
-  return toDateKey(new Date(y!, m! - 1, d! + 1))
 }
 
 // 当前看的是哪个月，'YYYY-MM'
@@ -153,17 +184,27 @@ const cells = computed(() => {
   // 行数向上取整，避免出现"一整行都是下个月"
   const total = Math.ceil((offset + daysInMonth) / 7) * 7
 
-  const out: { key: string; day: number; inMonth: boolean }[] = []
+  const out: {
+    key: string
+    day: number
+    inMonth: boolean
+    lunar: string
+    lunarKind: DayKind
+  }[] = []
   for (let i = 0; i < total; i++) {
     // ★ 用 Date 的借位：1 - offset 可能是 0 或负数，
     //   new Date(2026, 10, -5) 会自动变成 2026-10-26
     //   跨年也一样：new Date(2026, 0, -1) → 2025-12-30
     const d = new Date(y!, m! - 1, 1 - offset + i)
+    // 农历/节气/节日：上下月的格子也照算，不然月初第一行会空一半
+    const info = dayInfo(d)
     out.push({
       key: toDateKey(d),
       day: d.getDate(),
       // getMonth() 是 0~11，和 m - 1 比
       inMonth: d.getMonth() === m! - 1,
+      lunar: info.text,
+      lunarKind: info.kind,
     })
   }
   return out
@@ -171,35 +212,22 @@ const cells = computed(() => {
 
 const rows = computed(() => cells.value.length / 7)
 
-// 一个格子里要画的东西：事件本身 + "这是不是它的第一天"
-// 跨天事件会在它覆盖的每一天各出现一次，只有第一天带标题
-type Slot = { e: CalendarEventItem; isStart: boolean }
-
-// ── 把事件"铺"到它覆盖的每一天
-// 用 computed 而不是在模板里逐格过滤：
-// 42 格 × 每条事件 = 几百次遍历，而且每次重渲染都重算
+// ── 一条事件只挂到"开始那一天"的格子上
+// 跨天事件不在中间那几天重复出现：一个三天的会议在三个格子各画一条，
+// 既占满了格子，又要靠"哪条有字、哪条是空带"去分辨它是同一条，读起来很累。
+// 现在只在第一天出现，剩下几天由用户点开那天看（或直接看网格外的列表）
 const byDate = computed(() => {
-  const map: Record<string, Slot[]> = {}
+  const map: Record<string, CalendarEventItem[]> = {}
   for (const e of events.value) {
-    const start = e.startDate
-    const end = e.endDate ?? start
-
-    let cur = start
-    // ★ 上限 60 天：万一有人建了一条跨几年的事件，
-    //   不设上限会把内存铺满（也让日历卡死）
-    for (let guard = 0; guard < 60 && cur <= end; guard++) {
-      const slot: Slot = { e, isStart: cur === start }
-      const arr = map[cur]
-      if (arr) arr.push(slot)
-      else map[cur] = [slot]
-      cur = nextDay(cur)
-    }
+    const arr = map[e.startDate]
+    if (arr) arr.push(e)
+    else map[e.startDate] = [e]
   }
   return map
 })
 
 // 模板里查某天的事件。包一层是为了让模板不用写 `?? []`
-function dayEvents(key: string): Slot[] {
+function dayEvents(key: string): CalendarEventItem[] {
   return byDate.value[key] ?? []
 }
 
@@ -210,6 +238,130 @@ const ymLabel = computed(() => {
 })
 
 const todayKey = toDateKey(new Date())
+
+// ─────────────────────────────────────────────────────────────
+// 重要日子
+//
+// 三个状态撑起整个交互，没有第四个：
+//   selected  选中哪一格（表单永远对应这一天）
+//   editingId null = 新建；有值 = 正在改那一条
+//   form      表单本身
+// 表单常驻在日历上方，所以不需要"打开弹窗"这一步，
+// 也就不存在"点格子到底是弹窗还是选中"的二义
+// ─────────────────────────────────────────────────────────────
+const milestones = ref<MilestoneItem[]>([])
+const selected = ref<string>(todayKey)
+const editingId = ref<number | null>(null)
+const saving = ref(false)
+const form = reactive({ date: todayKey, title: '', yearly: false })
+
+const canSave = computed(() => !!form.date && form.title.trim().length > 0)
+
+// 本月网格里每一天的重要日子。
+// 只算网格范围（含上下月那几格），因为用户看得到的就这些
+const mileByDate = computed(() => {
+  const map: Record<string, Occurrence[]> = {}
+  const first = cells.value[0]
+  const last = cells.value[cells.value.length - 1]
+  if (!first || !last) return map
+
+  for (const o of occurrencesBetween(milestones.value, first.key, last.key)) {
+    const arr = map[o.occurDate]
+    if (arr) arr.push(o)
+    else map[o.occurDate] = [o]
+  }
+  return map
+})
+
+function dayMilestones(key: string): Occurrence[] {
+  return mileByDate.value[key] ?? []
+}
+
+// 点格子 = 选中。
+// 一天只有一条时顺手载入表单（少点一次）；有两条以上就不猜，
+// 让用户点那一格里的某条 —— 猜错比多点一次烦
+function selectDay(key: string) {
+  selected.value = key
+  const list = dayMilestones(key)
+  const only = list[0]
+  if (only && list.length === 1) {
+    fillForm(only)
+    return
+  }
+  clearForm(key)
+}
+
+// 点格子里的那条米色条 = 编辑那一条
+function pick(m: Occurrence) {
+  selected.value = m.occurDate
+  fillForm(m)
+}
+
+function fillForm(m: Occurrence) {
+  editingId.value = m.id
+  form.date = m.occurDate
+  form.title = m.title
+  form.yearly = m.yearly
+}
+
+// 回到"新建"态。默认保留当前日期 —— 保存成功后也要保留，
+// 因为同一天常有第二条（一天两场考试、生日和纪念日同天）
+function clearForm(date = form.date) {
+  editingId.value = null
+  form.date = date
+  form.title = ''
+  form.yearly = false
+}
+
+// 从日期框选了一天：选中的格子和显示的月份都要跟着走，
+// 否则会存到"看不见的那一天"上去
+function onDatePick(v: string | null) {
+  if (!v) return
+  selected.value = v
+  const m = v.slice(0, 7)
+  if (m !== month.value) router.push({ query: { month: m } })
+}
+
+async function save() {
+  if (!canSave.value || saving.value) return
+  saving.value = true
+  const payload = { title: form.title.trim(), date: form.date, yearly: form.yearly }
+  try {
+    if (editingId.value !== null) {
+      const { milestone } = await updateMilestone(editingId.value, payload)
+      const i = milestones.value.findIndex((m) => m.id === milestone.id)
+      if (i >= 0) milestones.value[i] = milestone
+      else milestones.value.push(milestone)
+    } else {
+      const { milestone } = await createMilestone(payload)
+      milestones.value.push(milestone)
+    }
+    clearForm()
+    ElMessage.success('已保存')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove() {
+  if (editingId.value === null) return
+  const id = editingId.value
+  try {
+    // 删除不可撤销，所以要走一次确认；和计划页删除同一套做法
+    await ElMessageBox.confirm('删掉这条重要日子？', '确认删除', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return // 点了取消
+  }
+
+  await deleteMilestone(id)
+  milestones.value = milestones.value.filter((m) => m.id !== id)
+  clearForm()
+  ElMessage.success('已删除')
+}
 
 async function load() {
   // ★ 请求范围要覆盖**整个网格**，不是"当月 1 号到月底"。
@@ -224,11 +376,19 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    events.value = (await listCalendar(first.key, last.key)).list
+    // 两个接口互不依赖，并行发。重要日子是全量的（含每年的重复），
+    // 日期区间由前端展开 —— 数据量只有几十条，没必要为它再加一个区间接口
+    const [evRes, msRes] = await Promise.all([
+      listCalendar(first.key, last.key),
+      listMilestones(),
+    ])
+    events.value = evRes.list
+    milestones.value = msRes
   } catch (e) {
     const err = e as { response?: { data?: { message?: string } } }
     error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
     events.value = []
+    milestones.value = []
   } finally {
     loading.value = false
   }
@@ -247,22 +407,18 @@ function goToday() {
   router.push({ query: { month: toMonthKey(n.getFullYear(), n.getMonth() + 1) } })
 }
 
-// 点格子：跳到事件列表，并只筛这一天
-// ★ 复用第六天已经做好的筛选（from / to），不新建一个"当日视图"页面
+// 点格子里的"· N 个事件"：去事件页并只筛这一天。
+// 沿用第六天就做好的筛选（from / to），不新建一个"当日视图"页面。
+// ★ 格子本身现在负责"选中"，所以这个入口挪到了计数这一行上
 function openDay(key: string) {
   router.push({
     path: '/events',
     query: {
-      // 现在筛选参数就是日期本身，不用再转 ISO
+      // 筛选参数就是日期本身，不用再转 ISO
       from: key,
       to: key,
     },
   })
-}
-
-// 点事件：跳到事件页并选中这一条（详情在右侧面板里显示）
-function openEvent(id: number) {
-  router.push(`/events/${id}`)
 }
 
 watch(
@@ -299,6 +455,42 @@ watch(
   font-size: 14px;
   min-width: 110px;
   text-align: center;
+}
+
+/* ── 常驻表单：选中哪一天，就在这里改哪一天 ── */
+.mile-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+}
+/* 日期固定宽：它不随内容伸缩，右边输入框的宽度才稳定 */
+.mile-date {
+  flex: 0 0 150px;
+  width: 150px;
+}
+.mile-title {
+  flex: 1 1 auto;
+  min-width: 120px;
+}
+.mile-yearly {
+  flex: 0 0 auto;
+  margin-right: 4px;
+}
+/* 删除：描边 + 陶土红。重量低于"保存"，但位置固定，不用去别处找 */
+.mile-del {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.mile-del:hover,
+.mile-del:focus {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: rgba(166, 90, 74, 0.08);
 }
 .panel {
   background: var(--surface);
@@ -372,9 +564,20 @@ watch(
      hover 一重就会变成"一格一格在闪" */
   background: rgba(50, 50, 50, 0.035);
 }
-/* 非本月：整个格子压暗，一眼能区分 */
+/* 非本月：整个格子压暗，一眼能区分
+   ★ 必须是不透明色。原来写 rgba(50,50,50,0.02) 时，
+     底下 .grid 的米色格缝会透上来，实际渲染成 #e2dad4（偏重）。
+     这里直接给实色，比那个透出来的颜色浅一点点 */
 .cell.out {
-  background: rgba(50, 50, 50, 0.02);
+  background: #eae4de;
+}
+/* ★ 必须单独写一条 hover。
+   .cell.out 和 .cell:hover 的权重都是 0-2-0（两个类），
+   而 .cell.out 写在后面 —— 同权重下后者生效，
+   所以上/下月格子永远保持 #eae4de，hover 那条根本轮不到它。
+   权重相同时靠"谁在后面"决胜，这是最容易被忽略的一种覆盖 */
+.cell.out:hover {
+  background: #e3dcd5;
 }
 .cell.out .day {
   color: rgba(50, 50, 50, 0.25);
@@ -390,64 +593,95 @@ watch(
   text-align: center;
   display: inline-block;
 }
+/* 日期数字 + 农历同一行。
+   margin-bottom 从 .day 挪到这里：原来挂在数字上，
+   现在数字和农历并排，行间距该由这一行整体决定 */
+.dayline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* 和"今天"那个 20px 的黑圆点同高，否则今天的格子会比别的矮一截 */
+  min-height: 20px;
+  margin-bottom: 4px;
+}
 .day {
   font-size: 12px;
   color: var(--ink-2);
   display: inline-block;
-  margin-bottom: 4px;
+  flex-shrink: 0;
+}
+/* 农历 / 节气 / 节日：一格只放得下一行，超长就省略 */
+.lunar {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 节日用陶土红：这是整页唯一需要"抬头看一眼"的信息，
+   和逾期用的是同一个色，不额外引入新色相 */
+.lunar.fest {
+  color: var(--danger);
+}
+/* 节气比农历日重一档，但不抢节日的红 */
+.lunar.term {
+  color: var(--ink-2);
+}
+/* ★ opacity 而不是 color：上面三条按 kind 各给了颜色，
+   这里只想让上下月的格子淡下去，改成 color 会和那三条打架 */
+.cell.out .lunar {
+  opacity: 0.5;
+}
+/* 选中：米色底 + 2px 深灰内描边，两层都要。
+   只改底色，在深灰条旁边看不出来；只描边，在 1px 格缝里又太细。
+   ★ 写在 .cell.out 之后：同权重（0-2-0），后写的赢，
+     否则上下月的格子选中了还是灰的 */
+.cell.sel {
+  background: var(--beige-soft);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .items {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-/* 一条事件 = 左边一条色带 + 标题 */
-.item {
-  font-size: 11px;
-  line-height: 1.5;
-  padding: 1px 5px;
-  background: rgba(50, 50, 50, 0.04);
-  border-left: 2px solid var(--ink);
-  border-radius: 3px;
-  color: var(--ink-2);
-  /* 三件套：长标题出省略号，不换行不撑破格子 */
+/* 重要日子 = 陶土红实底 + 暖白字。
+   为什么不是深灰：深灰是"今天的圆点"和主按钮的语言，
+   一整块压在格子里会像被按下的按钮；陶土红是这套配色里唯一的强调色，
+   用来标"这一天有件事"正好，而且和首页倒计时卡是同一个语汇 */
+.mile {
+  display: block;
+  max-width: 100%;
+  /* 22px 行高 + 12px 字：11px 时它只是"一行字"，加到 12/22 才像一条"事项"。
+     再高就会把格子撑开（两条就是 44px），22 是"看得清"和"塞得下"的分界 */
+  height: 22px;
+  line-height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fdf7f4;
+  background: var(--danger);
+  border-radius: 4px;
+  /* 一条 12 字的标题在 90px 的格子里必然放不下，省略号是唯一体面的处理 */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background 0.15s;
-}
-.item:hover {
-  background: var(--beige-soft);
-}
-/* 跨天事件的"后续天"：只留一条细色带，不写标题。
-   写标题的话，一个三天的会议会在三个格子里出现三次同样的字。
-   height 写 10px 而不是跟着行高走，是为了让它看起来像
-   "一条被拉长的带子"，而不是"一条空记录" */
-.item.cont {
-  height: 10px;
-  padding: 0 5px;
-  background: rgba(50, 50, 50, 0.03);
-  border-radius: 0 3px 3px 0;
-}
-/* 「+N 更多」：从"灰色小字"改成"可点的蓝色链接"。
-   原来它是 var(--ink-3) 的静态文字，看起来只是计数，
-   但点下去会跳当天列表——视觉和行为的承诺不一致，用户会觉得莫名其妙。
-   现在：蓝色 + hover 底色 + 下划线，一眼就知道能点 */
-.more {
-  font-size: 11px;
-  color: var(--ink);
-  padding: 1px 6px;
-  margin-top: 1px;
-  text-align: left;
-  /* button 默认带边框和灰底，先全部清掉再自己画 */
-  background: none;
-  border: none;
-  border-radius: 3px;
   cursor: pointer;
   transition: background 0.15s;
 }
-.more:hover {
-  background: var(--beige-soft);
-  text-decoration: underline;
+.mile:hover {
+  background: #95503f;
+}
+/* 事件从"一条条铺开"退成一行计数：
+   它还在，但不再和重要日子抢位置。11px 灰字，是这一格里最轻的一层 */
+.ev-count {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.ev-count:hover {
+  color: var(--ink);
 }
 </style>

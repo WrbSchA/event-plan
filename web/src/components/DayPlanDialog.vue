@@ -22,36 +22,63 @@
         这张表已经是过去了，只能看，不能改。
       </p>
 
-      <div class="rows">
+      <div class="rows" @input="onRowsInput" @keydown.esc="onRowsEsc">
+        <!-- 示例行：先说清楚这一行该长什么样。
+             用纯文字而不是"禁用的输入框"——禁用框看起来像坏掉的控件 -->
+        <div v-if="!locked" class="row row-demo">
+          <span class="idx">例</span>
+          <span class="demo-t">08:00</span>
+          <span class="dash">-</span>
+          <span class="demo-t">09:00</span>
+          <span class="demo-c">跑步</span>
+        </div>
+
         <!-- ★ :key="row.key" 必须是稳定值，不能用 index：
              删行或排序之后 index 会变，Vue 会复用错行，
              表现是"删掉第 2 行，第 3 行的文字跳到了第 2 行" -->
         <div v-for="(row, i) in rows" :key="row.key" class="row">
           <span class="idx">{{ i + 1 }}</span>
 
-          <!-- ★ el-time-select：只能从下拉里选，不能手输。
-               天然不可能出现 25:00 / 09:7 这种脏值。
-               step="00:15"：每 15 分钟一个选项，一天最多 96 个，
-               拉下来不算长，又够用 -->
-          <el-time-select
+          <!-- ★ 用 el-select 而不是 el-time-picker：
+               Element 的时间面板是"滚一下就写值"的 —— 滚动即提交，
+               OK 只是关面板，Cancel 才是还原。所以会出现
+               "没点 OK 值就填进去了"，这个交互没法通过配置改掉。
+               换成下拉列表：点哪一项才算选中，不点就什么都没有；
+               想填 12:03 这种非 15 分钟的值，直接在框里打字回车，
+               allow-create 会把它加成一项 -->
+          <el-select
             v-model="row.start"
+            :data-sel="`${row.key}-start`"
             class="t"
-            start="00:00"
-            end="23:45"
-            step="00:15"
+            filterable
+            allow-create
+            default-first-option
+            :reserve-keyword="false"
             placeholder="开始"
+            :popper-class="`dp-pop dp-pop-${row.key}-start`"
             :disabled="locked"
-          />
+            @change="clearTyped(row.key, 'start')"
+            @visible-change="(v: boolean) => onPanelToggle(v, i, 'start')"
+          >
+            <el-option v-for="t in TIME_OPTIONS" :key="t" :label="t" :value="t" />
+          </el-select>
           <span class="dash">-</span>
-          <el-time-select
+          <el-select
             v-model="row.end"
+            :data-sel="`${row.key}-end`"
             class="t"
-            start="00:15"
-            end="23:45"
-            step="00:15"
+            filterable
+            allow-create
+            default-first-option
+            :reserve-keyword="false"
             placeholder="结束"
+            :popper-class="`dp-pop dp-pop-${row.key}-end`"
             :disabled="locked"
-          />
+            @change="clearTyped(row.key, 'end')"
+            @visible-change="(v: boolean) => onPanelToggle(v, i, 'end')"
+          >
+            <el-option v-for="t in TIME_OPTIONS" :key="t" :label="t" :value="t" />
+          </el-select>
 
           <el-input
             v-model="row.content"
@@ -113,8 +140,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { TIME_OPTIONS, normalizeTime } from '@/constants/time'
 import {
   deleteDayPlan,
   getDayPlan,
@@ -168,6 +196,103 @@ const loading = ref(false)
 const saving = ref(false)
 const removing = ref(false)
 
+// ─────────────────────────────────────────────────────────────
+// 面板打开时滚到哪一格
+//
+// el-select 的下拉默认从 00:00 开始滚，而排日程时人总是接着上一段写，
+// 所以打开时手动把它滚到"该停的位置"。
+// ★ 只滚位置，不动值：点哪一项才算选中
+// ─────────────────────────────────────────────────────────────
+
+// 该停在哪：开始框 = 上一行的结束；结束框 = 本行的开始
+function anchorText(i: number, kind: 'start' | 'end'): string | null {
+  if (kind === 'end') return rows.value[i]?.start || null
+  return rows.value[i - 1]?.end || null
+}
+
+// 记下"正在打、还没按回车"的文字。
+// ★ 不能等面板关了再去读输入框：Element 在 expanded 变成 false 的
+//   同一个 tick 里就把内部 inputValue 清空了（watch(() => expanded)），
+//   等 nextTick 读到的永远是空串 —— 这正是"点外部就变回开始"的原因。
+//   所以边打边记，关闭时从记录里取。
+const typedText: Record<string, string> = {}
+
+function onRowsInput(e: Event) {
+  const el = e.target as HTMLInputElement | null
+  if (!el || el.tagName !== 'INPUT') return
+  const key = el.closest<HTMLElement>('[data-sel]')?.dataset.sel
+  if (!key) return
+  typedText[key] = el.value
+}
+
+// 真的选中了某一项 → 记录作废，别再用它把选中的值覆盖掉
+function clearTyped(rowKey: number, kind: 'start' | 'end') {
+  delete typedText[`${rowKey}-${kind}`]
+}
+
+// Esc = 放弃这次输入
+function onRowsEsc(e: KeyboardEvent) {
+  const key = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-sel]')?.dataset.sel
+  if (key) delete typedText[key]
+}
+
+// 面板打开 / 收起时各做一件事：
+//   打开 → 滚到该停的位置（不碰值）
+//   收起 → 收下用户"打了一半"的时间（点外部关闭时也能保留）
+function onPanelToggle(visible: boolean, i: number, kind: 'start' | 'end') {
+  const row = rows.value[i]
+  if (!row) return
+
+  if (visible) {
+    scrollPanel(i, kind)
+    return
+  }
+
+  const key = `${row.key}-${kind}`
+  const text = (typedText[key] ?? '').trim()
+  delete typedText[key]
+  if (!text) return
+  const v = normalizeTime(text)
+  // 打成 '25:00'、'下午三点' 这种就先不动，保存时会用行号提示
+  if (!v) return
+  if (kind === 'start') row.start = v
+  else row.end = v
+}
+
+async function scrollPanel(i: number, kind: 'start' | 'end') {
+  const target = anchorText(i, kind)
+  const row = rows.value[i]
+  if (!target || !row) return
+  // 这一格已经有值了就别抢：el-select 自己会滚到选中项，
+  // 我们再滚过去反而把用户看到的位置挪走
+  if (kind === 'end' ? row.end : row.start) return
+
+  const selector = `.dp-pop-${row.key}-${kind}`
+  const apply = () => {
+    const pop = document.querySelector<HTMLElement>(selector)
+    // Element 的 select 下拉用 el-scrollbar 包着列表；
+    // 不同小版本类名略有差别，两个都试，找不到就安静退出
+    const wrap = pop?.querySelector<HTMLElement>('.el-scrollbar__wrap, .el-select-dropdown__wrap')
+    if (!wrap) return
+    // 选项按时间升序排，取"不大于目标"的最后一项：
+    // 目标是 09:37 时落在 09:30，不会跳到一个无关的位置
+    let best: HTMLElement | null = null
+    for (const item of pop!.querySelectorAll<HTMLElement>('.el-select-dropdown__item')) {
+      const txt = item.textContent?.trim() ?? ''
+      if (/^\d{2}:\d{2}$/.test(txt) && txt <= target) best = item
+    }
+    if (!best) return
+    const wr = wrap.getBoundingClientRect()
+    const ir = best.getBoundingClientRect()
+    wrap.scrollTop += ir.top - wr.top - wr.height / 2 + ir.height / 2
+  }
+
+  await nextTick()
+  apply()
+  // 下拉是 zoom 动画进场的，动画结束前算出来的位置会偏，补一次（幂等）
+  window.setTimeout(apply, 180)
+}
+
 // ★ 能不能改，由两件事共同决定：
 //   ① 父组件的提示（比如从历史卡片打开）
 //   ② 服务端返回的 editable（唯一权威）
@@ -218,6 +343,8 @@ function addRow() {
     ElMessage.warning('一天最多 30 行')
     return
   }
+  // 新行不填任何时间：只要空着，时间面板打开时就会自己停到
+  // 上一行的结束时间（见 scrollPanel），不用把值写进来
   rows.value.push(newRow())
 }
 
@@ -270,6 +397,16 @@ async function onSave() {
       ElMessage.warning(`第 ${i + 1} 行还没选完整的时间段`)
       return
     }
+    // 手输的可能是 '9:5'，先补零成 '09:05' 再比较；
+    // 补不出来（'25:00'、'下午三点'）就当场拦下
+    const ns = normalizeTime(r.start)
+    const ne = normalizeTime(r.end)
+    if (!ns || !ne) {
+      ElMessage.warning(`第 ${i + 1} 行的时间要写成 HH:mm，比如 09:30`)
+      return
+    }
+    r.start = ns
+    r.end = ne
     if (!r.content.trim()) {
       ElMessage.warning(`第 ${i + 1} 行还没写计划`)
       return
@@ -374,6 +511,35 @@ async function onDelete() {
   align-items: center;
   gap: 6px;
   padding: 4px 0;
+}
+
+/* ── 示例行：先告诉用户这一行该长什么样 ──
+   pointer-events: none —— 它不是控件，点它什么都不该发生；
+   用纯文字而不是禁用状态的输入框，禁用框看起来像坏了 */
+.row-demo {
+  font-size: 13px;
+  color: var(--ink-3);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--hairline);
+  pointer-events: none;
+  user-select: none;
+}
+.row-demo .idx {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+/* 宽度和 .t（时间下拉）一致，左缩进 12px 对齐下拉里文字的位置 */
+.demo-t {
+  width: 108px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.demo-c {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 固定宽度的序号列，让下面的时间选择框能对齐 */

@@ -57,7 +57,7 @@
         >
           <!-- 第一行：时间药丸 + 状态 -->
           <div class="p-top">
-            <span class="p-time">{{ createdPill(p.createdAt) }}</span>
+            <span class="p-time">{{ dateRange(p) }}</span>
             <span class="p-status" :class="p.status.toLowerCase()">
               {{ PLAN_STATUS[p.status].label }}
             </span>
@@ -128,9 +128,9 @@
             </div>
             <div class="pct-right">
               <div class="pct-dates">
-                <span>开始 {{ shortDate(detail.startDate) }}</span>
+                <span>开始 {{ fullDate(detail.startDate) }}</span>
                 <!-- 逾期用陶土红：整站只有这一种"要你立刻处理"的信号 -->
-                <span :class="{ over: isOverdue(detail) }">截止 {{ shortDate(detail.dueDate) }}</span>
+                <span :class="{ over: isOverdue(detail) }">截止 {{ fullDate(detail.dueDate) }}</span>
               </div>
               <el-progress
                 :percentage="percent"
@@ -259,12 +259,19 @@ function createdPill(iso: string) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-// 'YYYY-MM-DD' → '11-29'；null → '未定'
-// 字符串直接切，不 new Date：日期不进 Date 就不会有时区问题
-function shortDate(s: string | null) {
-  if (!s) return '未定'
-  const [, m, d] = s.split('-')
-  return `${Number(m)}-${Number(d)}`
+// 'YYYY-MM-DD' → '2026-11-30'；null → '未定'
+// 后端给的就是'年月日'字符串，原样用即可。
+// ★ 不要 new Date：'2026-11-30' 会被当成 UTC 零点，
+//   在 UTC+8 是 08:00 没错，但换个负时区就会退回前一天
+function fullDate(s: string | null) {
+  return s ?? '未定'
+}
+
+// 卡片药丸：'2026-11-30 - 2026-12-04'
+// 老数据可能只有一边有值（截止日期是后来才改成必填的），
+// 缺的那头显示"未定"，不要拼出 'null - 2026-12-04'
+function dateRange(p: PlanItem) {
+  return `${p.startDate ?? '未定'} - ${p.dueDate ?? '未定'}`
 }
 
 // 本地日期字符串；'YYYY-MM-DD' 的字典序等于时间序，可以直接比大小

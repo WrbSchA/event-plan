@@ -30,30 +30,31 @@
       </div>
 
       <template v-else>
-        <!-- ② 统计：不再是三张卡，只是画布上的三列文字，各自居中 -->
-        <div class="stats">
-          <div class="stat">
-            <span class="stat-label">今日安排</span>
-            <span class="stat-num">{{ items.length }}</span>
-            <span class="stat-unit">件事项</span>
-          </div>
-          <div class="stat">
-            <span class="stat-label">已完成</span>
-            <span class="stat-num">{{ doneCount }}</span>
-            <span class="stat-unit">件事项</span>
-          </div>
-          <div class="stat">
-            <span class="stat-label">进行中计划</span>
-            <span class="stat-num">{{ coveringPlans.length }}</span>
-            <span class="stat-unit">个目标</span>
-          </div>
-        </div>
-
-        <!-- ③ 主体：左边一大列（今日日程 + 下面并排的今日事件/计划进度），
-             右边一窄列（最近记录 + 即将到期） -->
+        <!-- ③ 主体：两列。左列 = 统计 + 今日日程 + 并排的两张卡；
+             右列 = 倒计时 + 最近记录 + 即将到期。
+             统计原来横跨整页，现在收进左列，和右列的倒计时同一条水平线起步 -->
         <div class="grid-main">
-          <!-- 左列：上下两段，上面是今日日程，下面是并排的两张卡 -->
+          <!-- 左列：统计在最上面，下面依次是今日日程、并排的两张卡 -->
           <div class="col-main">
+            <!-- 统计：三列文字，不套卡片 -->
+            <div class="stats">
+              <div class="stat">
+                <span class="stat-label">今日安排</span>
+                <span class="stat-num">{{ items.length }}</span>
+                <span class="stat-unit">件事项</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">已完成</span>
+                <span class="stat-num">{{ doneCount }}</span>
+                <span class="stat-unit">件事项</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">进行中计划</span>
+                <span class="stat-num">{{ coveringPlans.length }}</span>
+                <span class="stat-unit">个目标</span>
+              </div>
+            </div>
+
             <!-- panel-fill：让"点这里排一张"的虚线框吃掉卡片多出来的高度 -->
             <div class="panel panel-fill panel-sched">
               <div class="card-head">
@@ -170,6 +171,64 @@
           <!-- 右列：两块竖着叠。
                grid 的 gap 只管"列与列"，列内部要用自己的 gap -->
           <div class="stack">
+            <!-- 倒计时：整页唯一一块米色实底。
+                 白卡铺在米色纸上，反过来用一次米色块，比任何字号、
+                 阴影都显眼，而且不需要引入第三种颜色 -->
+            <div class="cd">
+              <div class="cd-head">
+                <span class="cd-label">倒计时</span>
+                <router-link class="cd-link" to="/calendar">去日历 →</router-link>
+              </div>
+
+              <template v-if="head">
+                <!-- 数字 / 标题 / 日期包成一块：卡片里让它竖向居中、横向靠左 -->
+                <div class="cd-main">
+                  <p v-if="headDays === 0" class="cd-today">就是今天</p>
+                  <p v-else class="cd-num">
+                    <b>{{ headDays }}</b><i>天</i><span class="cd-after">后</span>
+                  </p>
+                  <p class="cd-title">{{ head.title }}</p>
+                  <p class="cd-date">
+                    {{ head.occurDate }}<template v-if="head.yearly"> · 每年</template>
+                  </p>
+
+                  <!-- 右下角两颗空心星：polygon 和注册页背景那颗完全一样，
+                       只是缩到卡片尺度。右边那颗位置略高、略大，
+                       两颗一样高会像复制粘贴 -->
+                  <svg class="cd-star cd-star-a" viewBox="-6 -6 112 112" aria-hidden="true">
+                    <polygon
+                      points="50,0 61,35 98,35 68,57 79,91 50,70 21,91 32,57 2,35 39,35"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="8"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <svg class="cd-star cd-star-b" viewBox="-6 -6 112 112" aria-hidden="true">
+                    <polygon
+                      points="50,0 61,35 98,35 68,57 79,91 50,70 21,91 32,57 2,35 39,35"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="8"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+
+                <ul v-if="restMiles.length" class="cd-list">
+                  <li v-for="m in restMiles" :key="m.id">
+                    <span class="cd-list-title">{{ m.title }}</span>
+                    <span class="cd-list-days">{{ daysBetween(todayKey, m.occurDate) }} 天</span>
+                  </li>
+                </ul>
+              </template>
+
+              <p v-else class="cd-empty">
+                还没有重要日子
+                <router-link class="inline-link" to="/calendar">去记一个 →</router-link>
+              </p>
+            </div>
+
             <div class="panel">
               <div class="card-head">
                 <span class="card-title">最近记录</span>
@@ -226,6 +285,8 @@ import { useRouter } from 'vue-router'
 import { listEvents, type EventItem } from '@/api/events'
 import { listPlans, type PlanItem } from '@/api/plans'
 import { getDayPlan, toggleDayPlanItem, type DayPlanItem } from '@/api/dayPlans'
+import { listMilestones, type MilestoneItem } from '@/api/milestones'
+import { daysBetween, upcoming } from '@/utils/milestone'
 import DayPlanDialog from '@/components/DayPlanDialog.vue'
 import { TAG_COLOR } from '@/constants/event'
 import { useAuthStore } from '@/stores/auth'
@@ -238,6 +299,7 @@ const items = ref<DayPlanItem[]>([])
 const todayEvents = ref<EventItem[]>([])
 const recentEvents = ref<EventItem[]>([])
 const plans = ref<PlanItem[]>([])
+const milestones = ref<MilestoneItem[]>([])
 
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -376,6 +438,17 @@ async function toggleItem(it: DayPlanItem) {
   }
 }
 
+// ── 倒计时：最近的三条重要日子
+// 展开（yearly 滚年份）、排序、截断都在 util 里，这里只取结果。
+// ★ 只留"今天及以后"：过期的日子挂在首页上只是噪音，
+//   它们仍然留在日历里，翻回去还看得见
+const upcomingMiles = computed(() => upcoming(milestones.value, todayKey.value, 3))
+const head = computed(() => upcomingMiles.value[0] ?? null)
+const restMiles = computed(() => upcomingMiles.value.slice(1))
+const headDays = computed(() =>
+  head.value ? daysBetween(todayKey.value, head.value.occurDate) : 0,
+)
+
 // ── 加载
 async function load() {
   loading.value = true
@@ -391,8 +464,8 @@ async function load() {
   const yesterday = toKey(new Date(Date.now() - 86400000))
 
   try {
-    // 四个请求互不依赖，并行发，总耗时 = 最慢的那个
-    const [dp, todayRes, recentRes, planRes] = await Promise.all([
+    // 五个请求互不依赖，并行发，总耗时 = 最慢的那个
+    const [dp, todayRes, recentRes, planRes, mileRes] = await Promise.all([
       getDayPlan(todayKey.value),
       listEvents({
         page: 1,
@@ -408,13 +481,16 @@ async function load() {
       }),
       // size 50：一次拉够进行中的计划，前端再按"是否涵盖今天"筛。
       // 个人项目计划量很小，不值得为它再加一个日期筛选接口
-      listPlans({ page: 1, size: 50, status: 'DOING' })
+      listPlans({ page: 1, size: 50, status: 'DOING' }),
+      // 重要日子全量（含每年的重复），"最近三条"在前端算
+      listMilestones()
     ])
 
     items.value = dp.plan?.items ?? []
     todayEvents.value = todayRes.list
     recentEvents.value = recentRes.list
     plans.value = planRes.list
+    milestones.value = mileRes
   } catch (e) {
     const err = e as { response?: { data?: { message?: string } } }
     error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
@@ -422,6 +498,7 @@ async function load() {
     todayEvents.value = []
     recentEvents.value = []
     plans.value = []
+    milestones.value = []
   } finally {
     loading.value = false
   }
@@ -520,7 +597,8 @@ watch(
    它是整页的主体（今天怎么过），而"最近记录/即将到期"只是两条便签，
    两者同高的话，视线会被平均分配 */
 .panel-sched {
-  min-height: 240px;
+  /* 240 → 320：它是这一页的主体，太矮会让整屏显得"内容少、框多" */
+  min-height: 320px;
 }
 /* 右列两张便签：压扁。
    ★ 只覆盖 min-height，不动 .panel 本身的 150px —— 那个值还管着
@@ -558,12 +636,15 @@ watch(
   /* repeat(3, 1fr) 而不是 auto-fit：这里固定就是三块，
      窄屏用下面的媒体查询改成 1 列 */
   grid-template-columns: repeat(3, 1fr);
-  /* 28px：三块之间没有边框分隔，全靠间距区分 */
-  gap: 28px;
-  /* 36px：和下面第一张卡片拉开距离，才读成"概览 + 内容"两层 */
-  margin-bottom: 36px;
-  /* 上内边距 14px：让这行文字离问候语远一点 */
-  padding: 14px 0 6px;
+  /* 20px：收进左列之后宽度窄了一截，间距跟着收，否则三块会显得散 */
+  gap: 20px;
+  /* 别再写 margin-bottom：它现在是 .col-main 的网格子项，
+     和"今日日程"之间的距离由那一层的 gap: 24px 统一管，
+     这里再加一条就会变成 48px（gap 和 margin 是叠加的） */
+  margin: 0;
+  /* 上下各留 12/10px：数字放大之后，贴边会显得闷；
+     这一层再加上问候语的 20px，上边空隙大约 32px */
+  padding: 12px 0 10px;
 }
 .stat {
   display: flex;
@@ -577,12 +658,12 @@ watch(
 /* 顺序：标题（14px 灰）→ 数字（34px）→ 单位（14px 灰）。
    标题和单位同字号同颜色，把数字夹在中间，视线会先落在数字上 */
 .stat-label {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-2);
 }
 .stat-num {
-  /* 34px：原来 28px，在三段式里偏小（上下都被小字夹着，数字撑不起中心） */
-  font-size: 34px;
+  /* 34 → 40px：它是这一块的视觉重心，搬进左列之后周围更空，得撑得住 */
+  font-size: 40px;
   font-weight: 600;
   line-height: 1.15;
   color: var(--ink);
@@ -593,7 +674,7 @@ watch(
    双色体系里没有"第三个颜色"可以标记"已完成"，
    而且数字本身有标签（已完成 / 进行中），不需要靠颜色区分 */
 .stat-unit {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-2);
 }
 
@@ -823,8 +904,21 @@ watch(
   cursor: pointer;
   transition: background 0.15s;
 }
+/* 交替色块：和「今日日程」同一套语言 —— 奇数条米色、偶数条透明。
+   用 :nth-child 而不是在模板里算索引，排序/筛选变了也不用管。
+   ★ 顺序有讲究：下面 .row:hover 权重相同、写在后面，
+     所以悬停时它会盖掉这条；奇数条的悬停再由
+     .row:nth-child(odd):hover 单独接管 */
+.row:nth-child(odd) {
+  background: var(--beige-soft);
+}
 .row:hover {
-  background: rgba(50, 50, 50, 0.04);
+  background: rgba(50, 50, 50, 0.045);
+}
+/* 奇数条悬停：在米色上再压一档。
+   不写这条的话，鼠标一上去会从米色跳成灰，闪一下 */
+.row:nth-child(odd):hover {
+  background: #e6dbd2;
 }
 .time {
   font-size: 12px;
@@ -926,5 +1020,214 @@ watch(
    在这套米色里是外来色，必须覆盖成米色 */
 :deep(.el-progress-bar__outer) {
   background: var(--beige);
+}
+
+/* ── 倒计时卡 ──
+   整页唯一一块"反过来"的色块：白卡铺在米色纸上，
+   这一块是米色铺在白卡群里。不用加字号、不用加阴影，
+   它天然就是第一眼看到的东西 */
+.cd {
+  /* 比 --beige 提亮一档：#ddd0c8 → #e6dbd4。
+     不直接用 --beige-soft(#efe7e1)，那个已经用在日程交替行上，
+     卡片会和底下的白卡糊成一片，失去"整页唯一色块"的身份 */
+  background: #e6dbd4;
+  border-radius: 12px;
+  padding: 20px 22px 18px;
+  /* 240：字放大（数字 68px）之后内容自己大约 240，这个值刚好兜住，
+     再多就会重新出现"中间空一块" */
+  min-height: 240px;
+  /* 竖向排列，好让下面那组"后两条"用 margin-top: auto 贴近底部 */
+  display: flex;
+  flex-direction: column;
+}
+.cd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+/* 中间那块：吃掉抬头和底部之间的全部空间，
+   自己竖向居中、横向靠左 —— 数字落在卡片的正中偏左，
+   而不是像原来那样贴在抬头下面、底下空一大块 */
+.cd-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 0;
+  /* 星星要绝对定位在这一块里，所以这里必须是定位上下文。
+     挂在 .cd-main 而不是 .cd：这样星星永远落在"日期下方、分隔线上方"，
+     下面的后两条有几行都不会被压到 */
+  position: relative;
+  /* 往上：底部多留 32px，居中的中心点就上移 16px。
+     不用负 margin 或 transform，是因为那两种写法会溢出卡片边界 */
+  padding-bottom: 32px;
+  /* 往右：比卡片自身的 22px 内边距再多 16px，数字不贴左边线 */
+  padding-left: 16px;
+}
+/* 右下角的装饰星：用"比卡片底更亮的暖白"描边，
+   像纸纹一样压在右下角。
+   ★ 卡片底从 #ddd0c8 提到 #e6dbd4 之后，0.85 的暖白几乎看不见了，
+     所以透明度提到 0.95 —— 底变亮，线条本身也得更亮才追得上 */
+.cd-star {
+  position: absolute;
+  color: rgba(255, 253, 250, 0.95);
+  /* 发光：两层 drop-shadow（0 偏移 = 四面均匀外扩）。
+     第一层 4px 紧贴描边，负责"线在亮"；
+     第二层 12px 散得开，负责"周围有光晕"。
+     只写一层的话，要么像描边加粗，要么像一块雾，
+     两层叠起来才像灯从纸里透出来。
+     ★ 用 filter 而不是 box-shadow：星星是 SVG 描边，
+       矩形阴影会照着元素方框画，只有 drop-shadow 认形状 */
+  filter: drop-shadow(0 0 4px rgba(255, 252, 246, 0.95))
+    drop-shadow(0 0 12px rgba(255, 244, 228, 0.6));
+  /* 一闪一闪：和注册页 `.star-outline` 的 star-glow 同一个思路
+     （透明度 + 缩放 + 轻微转动），但幅度收小：
+     那两颗星在注册页占满整屏，这里只有 36/48px，
+     照抄 9deg 会像在晃。8 秒一轮、两颗错开相位，
+     才不会看成一盏在闪的灯 */
+  transform-origin: 50% 50%;
+  animation: cd-twinkle 8s ease-in-out infinite;
+  /* 告诉浏览器这一层会反复变，提前提成合成层，避免每帧重绘卡片 */
+  will-change: opacity, transform;
+  /* 纯装饰，不能拦住点击（否则会挡住"去日历"之类的元素） */
+  pointer-events: none;
+}
+@keyframes cd-twinkle {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: rotate(-2deg) scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(4deg) scale(1.06);
+  }
+}
+/* 系统开了"减少动态效果"时停掉：这是纯装饰，
+   没有任何信息藏在动画里，停掉不损失任何东西 */
+@media (prefers-reduced-motion: reduce) {
+  .cd-star {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 左边那颗：小、低。
+   两颗各用一套时长 + 负延迟 —— 负延迟让动画"从中间开始"，
+   进页面第一眼就是错开的，而不是同时亮起 */
+.cd-star-a {
+  right: 66px;
+  bottom: 6px;
+  width: 42px;
+  height: 42px;
+  animation-duration: 8s;
+  animation-delay: -1.6s;
+}
+/* 右边那颗：略大、略高 —— 两颗等高会像复制粘贴。
+   右边那颗右边缘 6、占 56 宽（到 62），左边那颗从 66 起，
+   中间只剩 4px。right 值必须跟着尺寸反向调小，
+   因为锚点在右边，尺寸一涨整颗会往左长 */
+.cd-star-b {
+  right: 6px;
+  bottom: 22px;
+  width: 56px;
+  height: 56px;
+  /* 比左边那颗快 1.5 秒：周期不成整数倍，两颗永远不会同时到最亮 */
+  animation-duration: 6.5s;
+  animation-delay: -4.1s;
+}
+.cd-label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.cd-link {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-decoration: none;
+  opacity: 0.75;
+}
+.cd-link:hover {
+  opacity: 1;
+}
+/* 大数字：这一页唯一的大号字。tabluar-nums 保证 7 和 1 占同样宽，
+   数字每天变的时候卡片不会横向抖 */
+.cd-num {
+  /* 不再写上外边距：这一块整体是竖向居中的，靠 margin 定位会把它推歪 */
+  margin: 0;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.cd-num b {
+  /* 68 → 80：它是整张卡唯一的主角，和标题之间拉开两档才立得住 */
+  font-size: 80px;
+  font-weight: 600;
+  letter-spacing: -3px;
+}
+.cd-num i {
+  font-style: normal;
+  font-size: 18px;
+  margin-left: 6px;
+}
+.cd-after {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin-left: 6px;
+}
+/* 到期当天不放 0：0 天读起来像"已经过完了"，"就是今天"才是那个意思 */
+.cd-today {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cd-title {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cd-date {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+/* 后面两条：两行小字，不抢大数字的注意力 */
+.cd-list {
+  list-style: none;
+  /* auto 顶到底：卡片被 min-height 拉高后，空出来的位置落在"日期"和
+     "后两条"之间，而不是全堆在卡片最下面 */
+  margin: auto 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(50, 50, 50, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cd-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.cd-list-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cd-list-days {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cd-empty {
+  /* auto 上下：空态也竖向居中。否则卡片有 240px 高，
+     一行字吊在最上面，看起来像加载失败 */
+  margin: auto 0;
+  font-size: 13px;
+  color: var(--ink-2);
 }
 </style>

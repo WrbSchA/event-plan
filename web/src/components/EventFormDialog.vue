@@ -51,29 +51,45 @@
           </div>
 
           <!-- 第二行：具体时间开关 + 展开后的起止时间 -->
-          <div class="time-row">
+          <div class="time-row" @input="onTimeInput" @keydown.esc="onTimeEsc">
             <el-button link class="toggle-time" @click="toggleTime">
               {{ form.withTime ? '− 收起具体时间' : '+ 添加具体时间' }}
             </el-button>
 
+            <!-- ★ el-select 而不是 el-time-picker：
+                 后者是"滚一下就写值"的（滚动即提交，OK 只负责关面板），
+                 会出现"没点 OK 时间就进去了"。下拉列表点哪项才算选中。
+                 12:03 这种不在 15 分钟序列上的值，打字 + 回车即可 -->
             <template v-if="form.withTime">
-              <el-time-select
+              <el-select
                 v-model="form.startTime"
-                start="00:00"
-                end="23:45"
-                step="00:15"
+                data-sel="ev-start"
+                class="time-pick"
+                filterable
+                allow-create
+                default-first-option
+                :reserve-keyword="false"
                 placeholder="开始"
-                class="time-pick"
-              />
+                @change="clearTypedEv('start')"
+                @visible-change="(v: boolean) => !v && commitTyped('start')"
+              >
+                <el-option v-for="t in TIME_OPTIONS" :key="t" :label="t" :value="t" />
+              </el-select>
               <span class="tilde">—</span>
-              <el-time-select
+              <el-select
                 v-model="form.endTime"
-                start="00:00"
-                end="23:45"
-                step="00:15"
-                placeholder="结束（可空）"
+                data-sel="ev-end"
                 class="time-pick"
-              />
+                filterable
+                allow-create
+                default-first-option
+                :reserve-keyword="false"
+                placeholder="结束（可空）"
+                @change="clearTypedEv('end')"
+                @visible-change="(v: boolean) => !v && commitTyped('end')"
+              >
+                <el-option v-for="t in TIME_OPTIONS" :key="t" :label="t" :value="t" />
+              </el-select>
             </template>
           </div>
 
@@ -192,6 +208,7 @@ import {
   type EventMood,
   type EventTag,
 } from '@/constants/event'
+import { TIME_OPTIONS, normalizeTime } from '@/constants/time'
 
 // defineModel 是 Vue 3.4+ 的语法糖：
 // 父组件写 <EventFormDialog v-model="visible" />，这里就能直接读写
@@ -323,6 +340,43 @@ watch(visible, (open) => {
   if (open) fillForm()
 })
 
+// 面板收起时，把输入框里"打了一半"的时间收下来。
+// allow-create 只在按回车时创建选项，点外部就直接丢了 ——
+// 用户会以为"我明明填了 12:03，怎么一保存没了"。
+// ★ 不能等面板关了再去读输入框：Element 在 expanded 变 false 的同一个 tick
+//   里就把内部 inputValue 清空了，读到的永远是空串。所以边打边记。
+const typedText: Record<string, string> = {}
+
+function onTimeInput(e: Event) {
+  const el = e.target as HTMLInputElement | null
+  if (!el || el.tagName !== 'INPUT') return
+  const key = el.closest<HTMLElement>('[data-sel]')?.dataset.sel
+  if (!key) return
+  typedText[key] = el.value
+}
+
+// 真的选中了某一项 → 记录作废，别让它覆盖选中的值
+function clearTypedEv(kind: 'start' | 'end') {
+  delete typedText[`ev-${kind}`]
+}
+
+// Esc = 放弃这次输入
+function onTimeEsc(e: KeyboardEvent) {
+  const key = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-sel]')?.dataset.sel
+  if (key) delete typedText[key]
+}
+
+function commitTyped(kind: 'start' | 'end') {
+  const key = `ev-${kind}`
+  const text = (typedText[key] ?? '').trim()
+  delete typedText[key]
+  if (!text) return
+  const v = normalizeTime(text)
+  if (!v) return
+  if (kind === 'start') form.startTime = v
+  else form.endTime = v
+}
+
 async function onSubmit() {
   // 双保险：按钮有 loading，但回车也可能触发
   if (submitting.value) return
@@ -354,8 +408,19 @@ async function onSubmit() {
       ElMessage.warning('请选择开始时间')
       return
     }
+    // 下拉允许手输（allow-create），所以进来的是 '9:5' 这种也要收；
+    // 先补零成 'HH:mm' 再比较，否则 '9:5' 和 '09:05' 会被当成两个不同的值，
+    // "结束晚于开始"的判断会直接失效
+    const s = normalizeTime(form.startTime)
+    const e = form.endTime ? normalizeTime(form.endTime) : null
+    if (!s || (form.endTime && !e)) {
+      ElMessage.warning('时间要写成 HH:mm，比如 09:30')
+      return
+    }
+    form.startTime = s
+    if (e) form.endTime = e
     // 同一天、都填了时间 → 结束必须晚于开始
-    if (!form.endDate && form.endTime && form.endTime <= form.startTime) {
+    if (!form.endDate && e && e <= s) {
       ElMessage.warning('结束时间要晚于开始时间')
       return
     }

@@ -20,38 +20,39 @@ model User {
   nickname     String   @db.VarChar(50)
   createdAt    DateTime @default(now()) @map("created_at")
 
-  events Event[]
-  plans  Plan[]
-  dayPlans DayPlan[]
+  events     Event[]
+  plans      Plan[]
+  dayPlans   DayPlan[]
+  milestones Milestone[]
 
   @@map("users")
 }
 
 model Event {
-  id         Int      @id @default(autoincrement())
-  userId     Int      @map("user_id")
-  title      String   @db.VarChar(200)
-  content    String?  @db.Text
+  id      Int     @id @default(autoincrement())
+  userId  Int     @map("user_id")
+  title   String  @db.VarChar(200)
+  content String? @db.Text
 
   // ── 时间：拆成"日期 + 可选的时分"，不存 DateTime
   //   为什么不用 DateTime：MySQL 的 DATETIME 经 Prisma 出来是 Date 对象，
   //   序列化时又会被时区咬一口（东八区凌晨会差一天，这是这个项目踩过三次的坑）。
   //   拆成 DATE + 'HH:mm' 之后，任何时区下读出来都是同一个值。
   //   'HH:mm' 定长补零，字典序就等于时间序，排序比较都不用转换。
-  startDate  DateTime @map("start_date") @db.Date          // 必填：哪天发生的
-  startTime  String?  @map("start_time") @db.VarChar(5)    // '14:00'；null = 没填具体时间
-  endDate    DateTime? @map("end_date") @db.Date           // 只有跨天事件才填
-  endTime    String?  @map("end_time") @db.VarChar(5)      // '16:30'；和 startTime 成对出现
+  startDate DateTime  @map("start_date") @db.Date // 必填：哪天发生的
+  startTime String?   @map("start_time") @db.VarChar(5) // '14:00'；null = 没填具体时间
+  endDate   DateTime? @map("end_date") @db.Date // 只有跨天事件才填
+  endTime   String?   @map("end_time") @db.VarChar(5) // '16:30'；和 startTime 成对出现
 
   // 发生地点：数据库层允许为空，是给以后的数据导入留余地；
   // 表单层是必填的，这一条由 zod 和前端规则保证
-  location   String   @db.VarChar(100)
+  location String @db.VarChar(100)
 
   // 标签：固定四个值之一。存字符串而不是枚举类型，
   // 是为了让"加一个标签"只改 zod 和前端常量，不用再迁移一次数据库
-  tag        String   @default("其他") @db.VarChar(10)
+  tag  String @default("其他") @db.VarChar(10)
   // 心情：同理，存中文键（开心/难过/生气/平静），颜文字由前端映射
-  mood       String   @default("开心") @db.VarChar(10)
+  mood String @default("开心") @db.VarChar(10)
 
   importance Int      @default(3) @db.SmallInt
   createdAt  DateTime @default(now()) @map("created_at")
@@ -64,14 +65,14 @@ model Event {
 }
 
 model Plan {
-  id          Int         @id @default(autoincrement())
-  userId      Int         @map("user_id")
-  title       String      @db.VarChar(200)
-  description String?     @db.Text
-  startDate   DateTime?   @map("start_date") @db.Date
-  dueDate     DateTime?   @map("due_date") @db.Date
-  status      PlanStatus  @default(DOING)
-  createdAt   DateTime    @default(now()) @map("created_at")
+  id          Int        @id @default(autoincrement())
+  userId      Int        @map("user_id")
+  title       String     @db.VarChar(200)
+  description String?    @db.Text
+  startDate   DateTime?  @map("start_date") @db.Date
+  dueDate     DateTime?  @map("due_date") @db.Date
+  status      PlanStatus @default(DOING)
+  createdAt   DateTime   @default(now()) @map("created_at")
 
   user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   steps PlanStep[]
@@ -108,21 +109,46 @@ model DayPlan {
 }
 
 model DayPlanItem {
-  id        Int    @id @default(autoincrement())
-  dayPlanId Int    @map("day_plan_id")
-  startTime String @map("start_time") @db.VarChar(5)
-  endTime   String @map("end_time") @db.VarChar(5)
-  content   String @db.VarChar(200)
+  id        Int     @id @default(autoincrement())
+  dayPlanId Int     @map("day_plan_id")
+  startTime String  @map("start_time") @db.VarChar(5)
+  endTime   String  @map("end_time") @db.VarChar(5)
+  content   String  @db.VarChar(200)
   // ★ 是否勾选完成。
   //   为什么存数据库而不是"按时间算"：
   //   按时间算的话，晚上 10 点打开首页，今天所有时段都"已完成"，
   //   哪怕你一件事都没做 —— 这个数字就彻底失去意义了。
   //   完成必须是用户的手动动作。
   isDone    Boolean @default(false) @map("is_done")
-  sortOrder Int    @default(0) @map("sort_order")
+  sortOrder Int     @default(0) @map("sort_order")
 
   dayPlan DayPlan @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
 
   @@index([dayPlanId, sortOrder])
   @@map("day_plan_items")
+}
+
+// ── 重要日子：只有一个日期，等着它到来（考试、生日、出发）
+//
+// 和计划的分界线：有步骤、要推进的是"计划"；只有一个日期、没法推进的是"它"。
+// 所以这张表故意没有 status / 进度 / 截止日期 —— 一旦需要这些，
+// 说明该建的是计划，不是重要日子。
+model Milestone {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  // 20 而不是 200：日历格子一行只放得下 6~7 个字，
+  // 长标题进了格子只是省略号，不如在入口处就限住（zod 限 12）
+  title     String   @db.VarChar(20)
+  date      DateTime @db.Date
+  note      String?  @db.VarChar(200)
+  // 生日、纪念日：按"月-日"每年重复一次。
+  // 不加这个字段，以后想加就得迁移 + 猜历史数据的意思
+  yearly    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // 首页取"最近的一条"、日历按月取，都是按日期升序
+  @@index([userId, date])
+  @@map("milestones")
 }

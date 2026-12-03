@@ -10,6 +10,7 @@ import eventRoutes from './routes/events'
 import planRoutes from './routes/plans'
 import { errorHandler } from './middlewares/error'
 import dayPlanRoutes from './routes/dayPlans'
+import milestoneRoutes from './routes/milestones'
 
 // 一个对象，代表整个 Web 应用
 const app = express()
@@ -27,6 +28,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/events', eventRoutes)
 app.use('/api/plans', planRoutes)
 app.use('/api/day-plans', dayPlanRoutes)
+app.use('/api/milestones', milestoneRoutes)
 
 // ── API 的 404，必须是 JSON
 // 不写这一段的话，/api/nope 会走到 Express 内置 404，返回一段 HTML：

@@ -32,8 +32,11 @@ export const AUTH_COOKIE = 'token'
 export const authCookieOptions: CookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
-  secure: false,   // 本地是 http，必须 false；上线换 https 后改 true
-  // secure: process.env.NODE_ENV === 'production'
+  // ★ 由环境变量控制，不要写死：
+  //   写死 true  → 本地 http 拿不到 Cookie，登录永远失败
+  //   写死 false → 上线后 Cookie 会跟着明文 HTTP 一起走，等于没保护
+  //   服务器上 .env 写 COOKIE_SECURE=true，且必须在 HTTPS 配好之后
+  secure: process.env.COOKIE_SECURE === 'true',
   // 前后端分离：
   // 必须在前端 axios 设置 withCredentials: true
   // 后端 cors 必须 credentials: true + 具体 origin（不能用 *）
