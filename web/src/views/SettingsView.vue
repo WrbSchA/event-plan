@@ -38,7 +38,7 @@
         <el-form-item label="昵称" prop="nickname">
           <el-input
             v-model="profileForm.nickname"
-            maxlength="50"
+            maxlength="10"
             show-word-limit
             placeholder="怎么称呼你"
           />
@@ -196,7 +196,7 @@ const profileRules: FormRules = {
   nickname: [
     // required 的 message 是用户看到的红字，写成人话，不要写"字段必填"
     { required: true, message: '昵称不能为空', trigger: 'blur' },
-    { min: 1, max: 50, message: '昵称长度 1~50 个字', trigger: 'blur' }
+    { min: 1, max: 10, message: '昵称长度 1~10 个字', trigger: 'blur' }
   ]
 }
 

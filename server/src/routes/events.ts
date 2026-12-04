@@ -136,6 +136,10 @@ router.get('/', requireAuth, async (req, res) => {
 // 放到 /:id 后面的话 /api/events/calendar 会命中 /:id，
 // req.params.id 拿到 'calendar' → 转数字变 NaN → 400，
 // 症状是"id 必须是数字"，你会去查前端传参，真正的原因是顺序
+// 去年今天：必须放在 '/:id' 之前，否则 'on-this-day' 会被当成 id 解析成 NaN
+router.get('/on-this-day', requireAuth, async (req, res) => {
+  res.json(await eventService.getOnThisDay(req.userId!))
+})
 router.get('/calendar', requireAuth, async (req, res) => {
   const q = calendarQuerySchema.parse(req.query)
   const data = await eventService.listCalendar(req.userId!, q.from, q.to)

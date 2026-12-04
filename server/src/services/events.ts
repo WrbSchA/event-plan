@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { AppError } from '../errors'
+import { todayInChina } from '../lib/today'
 
 // ─────────────────────────────────────────────────────────────
 // 一、把"数据库形状"翻译成"接口形状"
@@ -351,4 +352,27 @@ export async function listCalendar(userId: number, from: Date, to: Date) {
     })),
     total: rows.length,
   }
+}
+
+
+// ─────────────────────────────────────────────────────────────
+// 去年今天
+//
+// 只取"去年同一个日期"这一天的记录，不做 ±N 天的扩展：
+// 这个入口给的是"回头一瞥"，一次看到两条就够，
+// 多给几天反而变成第二个列表页。
+// ─────────────────────────────────────────────────────────────
+export async function getOnThisDay(userId: number) {
+  const today = todayInChina() // 'YYYY-MM-DD'
+  const [y, m, d] = today.split('-')
+  const lastYear = `${Number(y) - 1}-${m}-${d}`
+
+  const events = await prisma.event.findMany({
+    // 转成 UTC 零点的 Date 再比：DATE 列在 Prisma 里就是这么存的。
+    // 2 月 29 日出生的人在平年查不到，返回空列表即可 —— 不造一个假日期
+    where: { userId, startDate: new Date(`${lastYear}T00:00:00.000Z`) },
+    orderBy: [{ startTime: 'asc' }, { id: 'asc' }],
+  })
+
+  return { date: lastYear, list: events.map(toListItem) }
 }

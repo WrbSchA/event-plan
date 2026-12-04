@@ -1,7 +1,16 @@
 <template>
   <section>
     <header class="head">
-      <h2 class="title">日历</h2>
+      <div class="head-left">
+        <h2 class="title">日历</h2>
+        <!-- 回顾入口放在这里而不是侧边栏：你正看着这个月的格子，
+             点进去看到的就是同一个月的统计，语境是连着的。
+             加进侧边栏会变成第六个入口，这个站就成了功能集合。
+             做成小卡片而不是文字链：文字链在 26px 的标题旁边太没存在感 -->
+        <router-link class="review-link" :to="`/review/${month}`">
+          本月回顾 <span class="rl-go">→</span>
+        </router-link>
+      </div>
       <div class="nav">
         <el-button size="small" @click="shiftMonth(-1)">←</el-button>
         <span class="ym">{{ ymLabel }}</span>
@@ -438,6 +447,14 @@ watch(
   justify-content: space-between;
   margin-bottom: 16px;
 }
+/* 左半边：标题 + 回顾入口卡。gap 14 让卡片离标题有一指距离，
+   又不至于远到像两个不相干的东西 */
+.head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
 .title {
   /* 26px / 600：和事件页标题同一档。
      以前是 20px / 500，五个页面的标题大小各异，切页面会"跳一下" */
@@ -455,6 +472,48 @@ watch(
   font-size: 14px;
   min-width: 110px;
   text-align: center;
+}
+/* 回顾入口：和标题并排的小卡片。
+   用浅陶土底而不是白卡 —— 白卡放在米色纸上跟没放一样，
+   暖色块才是"这里有个入口"的信号 */
+.review-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* 26px = 标题的字面高度，不是它的行盒。
+     上一版用 32（行盒高）还是显得卡片比字"胖"，直接压到字号高度 */
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 7px;
+  background: #f5e9e3;
+  border: 1px solid #e8d3c9;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.review-link:hover {
+  background: #efdfd8;
+  border-color: #d9bdb1;
+  color: var(--ink);
+  text-decoration: none;
+}
+/* 箭头单独拿出来：比文字大半号，hover 时右移 2px，卡片本身不动 */
+.rl-go {
+  font-size: 15px;
+  color: var(--ink-2);
+  transition:
+    transform 0.15s,
+    color 0.15s;
+}
+.review-link:hover .rl-go {
+  color: var(--ink);
+  transform: translateX(2px);
 }
 
 /* ── 常驻表单：选中哪一天，就在这里改哪一天 ── */

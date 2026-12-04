@@ -15,6 +15,7 @@ export type PlanListItem = {
   startDate: string | null      // 'YYYY-MM-DD'
   dueDate: string | null        // 'YYYY-MM-DD'
   status: PlanStatus
+  doneAt: string | null         // 完成日期 'YYYY-MM-DD'；未完成是 null
   stepCount: number             // 一共几步
   doneCount: number             // 完成了几步
   createdAt: string             // ISO，带时分秒
@@ -28,6 +29,7 @@ type PlanRow = {
   startDate: Date | null
   dueDate: Date | null
   status: PlanStatus
+  doneAt: Date | null
   createdAt: Date
   // 注意这里只查了 isDone，所以类型里也只有 isDone
   steps: { isDone: boolean }[]
@@ -69,6 +71,7 @@ function toListItem(p: PlanRow): PlanListItem {
     startDate: toDateString(p.startDate),
     dueDate: toDateString(p.dueDate),
     status: p.status,
+    doneAt: toDateString(p.doneAt),
     // 列表卡片要显示「3/5」，所以在这里算好给前端
     // 让前端数数组长度也行，但接口给"算好的结果"更省事，也不容易两边算法不一致
     stepCount: p.steps.length,
@@ -177,6 +180,8 @@ export type PlanStepItem = {
   id: number
   content: string
   isDone: boolean
+  // 打勾那天，没勾是 null。详情里显示在每步右侧，和回顾页同一个口径
+  doneAt: string | null
   sortOrder: number
 }
 
@@ -198,8 +203,8 @@ async function assertOwnPlan(userId: number, planId: number) {
     // ★ 一条 SQL 同时做"过滤"和"鉴权"：
     //   id 对但 userId 不匹配 → 查不到 → 当成不存在
     where: { id: planId, userId },
-    // 只要判断归属和拿当前状态，不取别的
-    select: { id: true, status: true },
+    // 归属、当前状态、完成日期：后面要据此决定 doneAt 怎么写
+    select: { id: true, status: true, doneAt: true },
   })
   if (!plan) {
     // 404 而不是 403：403 等于告诉对方"这条存在，只是不是你的"
@@ -214,8 +219,8 @@ export async function getPlan(userId: number, id: number): Promise<PlanDetail> {
     where: { id, userId },
     include: {
       steps: {
-        // 详情要显示内容，所以这里 select 四个字段（列表只取 isDone）
-        select: { id: true, content: true, isDone: true, sortOrder: true },
+        // 详情要显示内容 + 打勾日期，所以这里 select 五个字段（列表只取 isDone）
+        select: { id: true, content: true, isDone: true, doneAt: true, sortOrder: true },
         // ★ 必须按 sortOrder 排：数据库不保证返回顺序
         //   不写这一行，步骤顺序可能和你创建时不一样，而且每次刷新可能都不同
         orderBy: { sortOrder: 'asc' },
@@ -226,7 +231,11 @@ export async function getPlan(userId: number, id: number): Promise<PlanDetail> {
     throw new AppError(404, '计划不存在', 'PLAN_NOT_FOUND')
   }
   // toListItem 只吃 steps 的 isDone，而这里 steps 有更多字段——结构兼容，直接传
-  return { ...toListItem(plan), steps: plan.steps }
+  // 只有 doneAt 要转：数据库给 Date，接口一律传 'YYYY-MM-DD' 字符串
+  return {
+    ...toListItem(plan),
+    steps: plan.steps.map((s) => ({ ...s, doneAt: toDateString(s.doneAt) })),
+  }
 }
 
 // ── 编辑计划本身（不含步骤）
@@ -295,7 +304,10 @@ export async function setStepDone(
     //   只按 id 找，就能改到别人计划里的步骤（把 planId 换成自己的就行）
     const r = await tx.planStep.updateMany({
       where: { id: stepId, planId },
-      data: { isDone },
+      // doneAt 跟着 isDone 一起走：
+      //   勾上 → 记今天（东八区，和"开始日期默认今天"同一个口径）
+      //   取消 → 清空，避免"取消再勾回来"还留着第一次的日期
+      data: { isDone, doneAt: isDone ? toDbDate(todayInChina()) : null },
     })
     if (r.count === 0) {
       throw new AppError(404, '这一步不存在', 'STEP_NOT_FOUND')
@@ -313,21 +325,30 @@ export async function setStepDone(
 
     // 决定新状态
     let nextStatus = plan.status
+    let nextDoneAt = plan.doneAt
     if (plan.status !== 'DROPPED') {
       // ★ DROPPED 完全不动：用户标了"放弃"，自动化不该替他反悔
       if (allDone) {
         nextStatus = 'DONE'
+        // 第一次全部完成那天记下来。
+        // 已经有值的保留 —— 否则"取消一步再勾回来"会把完成日期改成今天
+        if (!nextDoneAt) nextDoneAt = toDbDate(todayInChina())
       } else if (plan.status === 'DONE') {
         // 只从 DONE 退回 DOING。
         // 当前是 DOING 的话本来就该是 DOING，不用写
         nextStatus = 'DOING'
+        // 退回进行中就不再是"完成过"，日期一起清掉，
+        // 否则回顾里的"本月完成 N 个"会一直挂着这个计划
+        nextDoneAt = null
       }
     }
 
-    if (nextStatus !== plan.status) {
+    // 状态或日期有一个变了就要写。只比状态的话，
+    // "已完成 → 取消一步 → 再勾回来"这一圈会漏掉日期的更新
+    if (nextStatus !== plan.status || (nextDoneAt?.getTime() ?? 0) !== (plan.doneAt?.getTime() ?? 0)) {
       await tx.plan.update({
         where: { id: planId },
-        data: { status: nextStatus },
+        data: { status: nextStatus, doneAt: nextDoneAt },
       })
     }
 
@@ -337,12 +358,63 @@ export async function setStepDone(
       where: { id: planId },
       include: {
         steps: {
-          select: { id: true, content: true, isDone: true, sortOrder: true },
+          select: { id: true, content: true, isDone: true, doneAt: true, sortOrder: true },
           orderBy: { sortOrder: 'asc' },
         },
       },
     })
-    return { ...toListItem(full), steps: full.steps }
+    return {
+      ...toListItem(full),
+      steps: full.steps.map((s) => ({ ...s, doneAt: toDateString(s.doneAt) })),
+    }
+  })
+}
+
+// ── 勾选 / 取消整个计划
+//
+// 为什么单独一个接口，而不是前端把每个步骤循环调 setStepDone：
+//   ① 5 步就是 5 个请求，中间任何一次失败，状态会停在"勾了一半"
+//   ② 每一步都会各自重算一次计划状态和 doneAt，最后写入什么取决于请求顺序
+//   ③ 一次事务里 updateMany + 一次 plan.update，语义就是"整单完成/整单撤销"
+export async function setPlanDone(
+  userId: number,
+  planId: number,
+  done: boolean,
+): Promise<PlanDetail> {
+  const plan = await assertOwnPlan(userId, planId)
+
+  return prisma.$transaction(async (tx) => {
+    const day = done ? toDbDate(todayInChina()) : null
+
+    // ★ 放弃的计划不动：用户已经明确终止了它，
+    //   整单勾选不该把它"复活"成已完成，也不该让回顾里多一个完成数
+    if (plan.status !== 'DROPPED') {
+      await tx.planStep.updateMany({
+        where: { planId },
+        // 所有步骤共用同一天：这是一次批量动作，
+        // 不能让 5 步各自拿一次 todayInChina()（跨零点会分裂成两天）
+        data: { isDone: done, doneAt: day },
+      })
+
+      await tx.plan.update({
+        where: { id: planId },
+        data: { status: done ? 'DONE' : 'DOING', doneAt: day },
+      })
+    }
+
+    const full = await tx.plan.findUniqueOrThrow({
+      where: { id: planId },
+      include: {
+        steps: {
+          select: { id: true, content: true, isDone: true, doneAt: true, sortOrder: true },
+          orderBy: { sortOrder: 'asc' },
+        },
+      },
+    })
+    return {
+      ...toListItem(full),
+      steps: full.steps.map((s) => ({ ...s, doneAt: toDateString(s.doneAt) })),
+    }
   })
 }
 

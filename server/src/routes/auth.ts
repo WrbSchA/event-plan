@@ -13,7 +13,7 @@ const registerSchema = z.object({
   // 必须字符串+最短长度
   password: z.string().min(8, '密码至少8位'),
   //以后改成10
-  nickname: z.string().min(1, '昵称不能为空').max(50, '昵称最长50个字')
+  nickname: z.string().min(1, '昵称不能为空').max(10, '昵称最长10个字')
 })
 // 登录结构定义
 const loginSchema = z.object({
@@ -57,7 +57,7 @@ router.get('/me', requireAuth, async (req, res) => {
 // 客户端漏传一个字段，你就把用户数据悄悄覆盖成默认值了。
 const updateProfileSchema = z.object({
   // .trim() 先去掉首尾空格，"  " 这种全空格昵称就会被 min(1)拦住
-  nickname: z.string().trim().min(1, '昵称不能为空').max(50, '昵称最长50个字')
+  nickname: z.string().trim().min(1, '昵称不能为空').max(10, '昵称最长10个字')
 })
 
 //改密码.形状校验只到"是不是字符串、够不够长"这一层

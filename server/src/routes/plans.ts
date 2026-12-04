@@ -135,5 +135,21 @@ router.patch('/:id/steps/:stepId', requireAuth, async (req, res) => {
   res.json({ plan })
 })
 
+// ── 整单完成 / 整单撤销
+// 和勾一步分开两条路径：一个是"改一个子项"，一个是"改整张单"，
+// 混成一条就得在 body 里判断"这次是改谁"，接口会变得难读
+const completePlanSchema = z.object({
+  done: z.boolean(),
+})
+
+router.patch('/:id/complete', requireAuth, async (req, res) => {
+  const planId = idSchema.parse(req.params.id)
+  const input = completePlanSchema.parse(req.body)
+  // 返回完整详情：一次动作改了所有步骤 + 计划状态 + 完成日期，
+  // 前端拿这一次的响应就能把整页刷新，不用再补一次 GET
+  const plan = await planService.setPlanDone(req.userId!, planId, input.done)
+  res.json({ plan })
+})
+
 
 export default router

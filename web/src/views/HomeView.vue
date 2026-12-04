@@ -36,23 +36,36 @@
         <div class="grid-main">
           <!-- 左列：统计在最上面，下面依次是今日日程、并排的两张卡 -->
           <div class="col-main">
-            <!-- 统计：三列文字，不套卡片 -->
-            <div class="stats">
-              <div class="stat">
-                <span class="stat-label">今日安排</span>
-                <span class="stat-num">{{ items.length }}</span>
-                <span class="stat-unit">件事项</span>
+            <!-- 统计三块靠左站成一排，右边留出回顾卡的入口。
+                 三个 1fr 会把它们摊满整行，读起来像表格；
+                 定宽之后它们是一组"今日概览"，右边那张卡才是一个独立的东西 -->
+            <div class="stats-row">
+              <div class="stats">
+                <div class="stat">
+                  <span class="stat-label">今日安排</span>
+                  <span class="stat-num">{{ items.length }}</span>
+                  <span class="stat-unit">件事项</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-label">已完成</span>
+                  <span class="stat-num">{{ doneCount }}</span>
+                  <span class="stat-unit">件事项</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-label">进行中计划</span>
+                  <span class="stat-num">{{ coveringPlans.length }}</span>
+                  <span class="stat-unit">个目标</span>
+                </div>
               </div>
-              <div class="stat">
-                <span class="stat-label">已完成</span>
-                <span class="stat-num">{{ doneCount }}</span>
-                <span class="stat-unit">件事项</span>
-              </div>
-              <div class="stat">
-                <span class="stat-label">进行中计划</span>
-                <span class="stat-num">{{ coveringPlans.length }}</span>
-                <span class="stat-unit">个目标</span>
-              </div>
+
+              <!-- 回顾入口：放在统计旁边，和这一组数字同高。
+                   不放右上角的文字链 —— 那个位置太容易被忽略。
+                   做成正方形：宽卡在这个位置会显得"空"，方块更像一枚卡片 -->
+              <router-link class="review-card" :to="`/review/${monthKey}`">
+                <span class="rc-label">本月回顾</span>
+                <span class="rc-month"><b>{{ monthNumber }}</b><i>月</i></span>
+                <span class="rc-go">→</span>
+              </router-link>
             </div>
 
             <!-- panel-fill：让"点这里排一张"的虚线框吃掉卡片多出来的高度 -->
@@ -229,6 +242,82 @@
               </p>
             </div>
 
+            <!-- 今日天气：一天一个值，点一下即存。
+                 不做"今日心情"是因为心情已经挂在每条事件上（EVENT_MOODS），
+                 再来一个"今天的心情"就有两个真相 -->
+            <div class="panel wx">
+              <div class="wx-head">
+                <span class="card-title">今日天气</span>
+                <span class="col-count">{{ todayLabel }}</span>
+              </div>
+
+              <div class="wx-row">
+                <button
+                  v-for="w in WEATHERS"
+                  :key="w"
+                  type="button"
+                  class="wx-item"
+                  :class="{ on: dayLog?.weather === w }"
+                  :disabled="wxSaving"
+                  :title="dayLog?.weather === w ? '再点一下取消' : `记成「${w}」`"
+                  @click="pickWeather(w)"
+                >
+                  <svg class="wx-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <g v-if="w === '晴'" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                      <circle cx="12" cy="12" r="5" stroke="none" />
+                      <path
+                        d="M12 4.4V1.6M12 19.6v2.8M4.4 12H1.6M19.6 12h2.8M6.63 6.63 4.65 4.65M17.37 6.63 19.35 4.65M6.63 17.37 4.65 19.35M17.37 17.37 19.35 19.35"
+                        fill="none"
+                      />
+                    </g>
+                    <g v-else fill="currentColor">
+                      <!-- 云：三个圆 + 一条圆角矩形，同色填充拼成一朵。
+                           不描边是为了避免圆与矩形交界处露出接缝 -->
+                      <g :transform="w === '多云' ? '' : 'translate(0,-2)'">
+                        <circle cx="8" cy="13.5" r="4.2" />
+                        <circle cx="12.6" cy="11" r="5.1" />
+                        <circle cx="17" cy="13.6" r="3.7" />
+                        <rect x="5.2" y="13" width="13.4" height="5" rx="2.5" />
+                      </g>
+                      <template v-if="w === '雨'">
+                        <rect x="6.6" y="17.4" width="1.8" height="4.4" rx="0.9" />
+                        <rect x="11.1" y="18.4" width="1.8" height="4.4" rx="0.9" />
+                        <rect x="15.6" y="17.4" width="1.8" height="4.4" rx="0.9" />
+                      </template>
+                      <template v-else-if="w === '雪'">
+                        <circle cx="7.5" cy="18" r="1.1" />
+                        <circle cx="12" cy="18" r="1.1" />
+                        <circle cx="16.5" cy="18" r="1.1" />
+                        <circle cx="9.75" cy="21.4" r="1.1" />
+                        <circle cx="14.25" cy="21.4" r="1.1" />
+                      </template>
+                    </g>
+                  </svg>
+                  <span class="wx-name">{{ w }}</span>
+                </button>
+              </div>
+
+              <p class="wx-foot">
+                <template v-if="wxStats.length">
+                  本月<template v-for="s in wxStats" :key="s">　{{ s }}</template>
+                </template>
+                <template v-else>还没有记录，点一下就存</template>
+              </p>
+            </div>
+
+            <!-- 去年今天：只在去年这一天有记录时出现。
+                 没有就不渲染 —— 空态会让"回头看"变成"这里什么都没有" -->
+            <router-link
+              v-if="onThisDay && onThisDay.list.length"
+              class="otd"
+              :to="`/events/${onThisDay.list[0]!.id}`"
+            >
+              <span class="otd-head">去年的今天 · {{ onThisDay.list.length }} 条</span>
+              <span class="otd-line">
+                {{ onThisDay.list.map((e) => e.title).join(' · ') }}
+              </span>
+            </router-link>
+
             <div class="panel">
               <div class="card-head">
                 <span class="card-title">最近记录</span>
@@ -282,10 +371,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { listEvents, type EventItem } from '@/api/events'
+import { getOnThisDay, listEvents, type EventItem } from '@/api/events'
 import { listPlans, type PlanItem } from '@/api/plans'
 import { getDayPlan, toggleDayPlanItem, type DayPlanItem } from '@/api/dayPlans'
 import { listMilestones, type MilestoneItem } from '@/api/milestones'
+import { getDayLog, setWeather, WEATHERS, type DayLogResult } from '@/api/dayLogs'
 import { daysBetween, upcoming } from '@/utils/milestone'
 import DayPlanDialog from '@/components/DayPlanDialog.vue'
 import { TAG_COLOR } from '@/constants/event'
@@ -300,6 +390,9 @@ const todayEvents = ref<EventItem[]>([])
 const recentEvents = ref<EventItem[]>([])
 const plans = ref<PlanItem[]>([])
 const milestones = ref<MilestoneItem[]>([])
+const dayLog = ref<DayLogResult | null>(null)
+// 去年今天的记录；null = 还没查回来，空数组 = 去年这天什么都没有
+const onThisDay = ref<{ date: string; list: EventItem[] } | null>(null)
 
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -323,6 +416,15 @@ const todayLabel = computed(() => {
   const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   return `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${week[d.getDay()]}`
 })
+
+// 本月回顾的地址参数：'YYYY-MM'，和 review 路由的 :month 对齐
+const monthKey = computed(() => {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+})
+// 卡片上显示的"12 月"。不用 monthKey 切字符串：那个是给路由用的格式，
+// 显示层要的是去掉前导零的月份数字
+const monthNumber = computed(() => new Date().getMonth() + 1)
 
 // ── 问候语：按时段切换
 // 12 点前是早上，18 点前是下午，之后是晚上
@@ -449,6 +551,33 @@ const headDays = computed(() =>
   head.value ? daysBetween(todayKey.value, head.value.occurDate) : 0,
 )
 
+// ── 天气
+// 当月小结：按 WEATHERS 的固定顺序排，不按天数排 ——
+// 顺序固定的小字读起来像"这月的天气构成"，按天数排会每次刷新都在变
+const wxStats = computed(() => {
+  const s = dayLog.value?.stats ?? {}
+  return WEATHERS.filter((w) => (s[w] ?? 0) > 0).map((w) => `${w} ${s[w]}`)
+})
+
+const wxSaving = ref(false)
+
+// 点一下即存；点已经选中的那个 = 取消。
+// 没有"保存"按钮：单值选择不存在填一半的状态，多一次点击只是多一次机会点错
+async function pickWeather(w: string) {
+  if (wxSaving.value) return
+  const next = dayLog.value?.weather === w ? null : w
+  wxSaving.value = true
+  try {
+    // 后端直接把最新的"当天 + 当月统计"一起返回来，
+    // 省掉一次"写完再查"，也避免两次请求之间数据不一致
+    dayLog.value = await setWeather(todayKey.value, next)
+  } catch {
+    // 拦截器已经弹过提示，这里只负责解锁按钮
+  } finally {
+    wxSaving.value = false
+  }
+}
+
 // ── 加载
 async function load() {
   loading.value = true
@@ -515,13 +644,40 @@ async function refreshPlan() {
   }
 }
 
+// 天气单独发一次，不并进上面那个 Promise.all。
+// ★ 理由：Promise.all 是"全成或全败"，天气接口一旦出问题
+//   （比如后端还是旧版本、路由 404），整页会连日程和最近记录一起变成错误态。
+//   一块装饰性的小卡没这个资格把整页拖下水
+async function loadWeather() {
+  try {
+    dayLog.value = await getDayLog(todayKey.value)
+  } catch {
+    // 拦截器已提示；卡片保持空态即可，不影响其他块
+  }
+}
+
+// 去年今天：和天气一样单独发，失败就整块不显示
+async function loadOnThisDay() {
+  try {
+    onThisDay.value = await getOnThisDay()
+  } catch {
+    onThisDay.value = null
+  }
+}
+
 // 登录态变了就重新拉
 watch(
   () => auth.user?.id,
   () => {
-    if (auth.user) load()
+    if (auth.user) {
+      load()
+      loadWeather()
+      loadOnThisDay()
+    }
   },
-  { immediate: true }
+  {
+    immediate: true
+  }
 )
 </script>
 
@@ -597,12 +753,14 @@ watch(
    它是整页的主体（今天怎么过），而"最近记录/即将到期"只是两条便签，
    两者同高的话，视线会被平均分配 */
 .panel-sched {
-  /* 240 → 320：它是这一页的主体，太矮会让整屏显得"内容少、框多" */
-  min-height: 320px;
+  /* 240 → 320 → 360：它是这一页的主体（今天怎么过），
+     而"今日事件/计划进度"只是两张附注卡。
+     它和下面那两张卡的高度差要拉得开，视线才不会平均分配 */
+  min-height: 360px;
 }
 /* 右列两张便签：压扁。
-   ★ 只覆盖 min-height，不动 .panel 本身的 150px —— 那个值还管着
-     今日事件 / 计划进度那两张卡 */
+   ★ 只覆盖 min-height，不动 .panel 本身的 150px。
+     （今日事件 / 计划进度 那两张在 .grid-sub 里，自己另写了 200px） */
 .stack .panel {
   min-height: 108px;
 }
@@ -631,20 +789,102 @@ watch(
 }
 
 /* ── 统计：不是卡片，只是纸上的三列文字 ── */
+.stats-row {
+  display: flex;
+  align-items: stretch;
+  /* ★ 不再用 space-between：那会把左列多出来的宽度全塞进"统计 ←→ 回顾卡"
+     这道缝里，宽屏下能撑到 100px 以上，看着像两块东西被硬拉开。
+     改成 flex-end：整组（三块统计 + 回顾卡）一起靠右站，
+     多出来的空白留在左边，组内间距就只剩下面这个 gap */
+  justify-content: flex-end;
+  /* 80：三块统计自己收成一组之后，和回顾入口之间留一道明显更宽的缝，
+     让人一眼看出"左边三个是一组数字，右边那个是入口" */
+  gap: 80px;
+  /* 这一层是 .col-main 的网格子项，和"今日日程"的距离由那层的 gap 管，
+     这里不能再写 margin-bottom（会和 gap 叠加成 48px） */
+  margin: 0;
+}
 .stats {
-  display: grid;
-  /* repeat(3, 1fr) 而不是 auto-fit：这里固定就是三块，
-     窄屏用下面的媒体查询改成 1 列 */
-  grid-template-columns: repeat(3, 1fr);
-  /* 20px：收进左列之后宽度窄了一截，间距跟着收，否则三块会显得散 */
-  gap: 20px;
-  /* 别再写 margin-bottom：它现在是 .col-main 的网格子项，
-     和"今日日程"之间的距离由那一层的 gap: 24px 统一管，
-     这里再加一条就会变成 48px（gap 和 margin 是叠加的） */
+  /* 关键：这里用 flex-basis 定宽，而不是只靠 max-width 封顶。
+     原来写 flex: 1 1 auto + max-width，实际宽度 = min(可用空间, max-width)；
+     左列本来就不宽的时候，可用空间已经小于 max-width，
+     于是 600 → 560 → 520 一路调下去页面纹丝不动。
+     改成 0 1 480px：宽度由这 480 说话，一定生效 */
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  flex: 0 1 480px;
+  min-width: 0;
+  max-width: 480px;
   margin: 0;
   /* 上下各留 12/10px：数字放大之后，贴边会显得闷；
      这一层再加上问候语的 20px，上边空隙大约 32px */
   padding: 12px 0 10px;
+}
+/* 回顾入口：正方形小卡。
+   aspect-ratio 而不是写死 height：宽高永远相等，
+   以后改 flex-basis 一个数就够，不会变成矩形。
+   align-self: center 让它和统计那组"视觉中线"对齐，
+   不跟着 flex 的 stretch 被拉成长条 */
+.review-card {
+  position: relative;
+  flex: 0 0 100px;
+  align-self: center;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 12px;
+  /* 浅陶土：和页面的米色纸、卡片的白都拉开一档，
+     让它在统计旁边像个"盖了印的入口"，不再是又一张白卡 */
+  background: #f5e9e3;
+  border: 1px solid #e8d3c9;
+  border-radius: 12px;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.review-card:hover {
+  background: #efdfd8;
+  border-color: #d9bdb1;
+}
+.rc-label {
+  font-size: 12px;
+  /* 底色变暖之后，原来的浅灰压不住了，提一档 */
+  color: var(--ink-2);
+}
+/* 月份是这张卡的"内容"，字号要压过标签一档以上。
+   26px 在 100px 的方块里，数字顶部到边缘还剩约 14px 呼吸空间 */
+.rc-month {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.rc-month b {
+  font-size: 31px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.rc-month i {
+  font-style: normal;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+/* 箭头放右下角：方块里没有横向空间让它和月份同排 */
+.rc-go {
+  position: absolute;
+  right: 9px;
+  bottom: 6px;
+  font-size: 14px;
+  color: var(--ink-3);
+  transition: color 0.15s;
+}
+.review-card:hover .rc-go {
+  color: var(--ink);
 }
 .stat {
   display: flex;
@@ -654,6 +894,8 @@ watch(
   text-align: center;
   /* 4px 是"同一组"的呼吸感：再大就不是一个整体，再小标题和数字会黏在一起 */
   gap: 4px;
+  /* 不让 flex 压缩或拉伸：每块的宽度就是"进行中计划"这几个字的宽度 */
+  flex: 0 0 auto;
 }
 /* 顺序：标题（14px 灰）→ 数字（34px）→ 单位（14px 灰）。
    标题和单位同字号同颜色，把数字夹在中间，视线会先落在数字上 */
@@ -682,6 +924,8 @@ watch(
    左边要装"一张宽卡 + 下面两张并排"，右边只装两张窄卡，
    所以比例给 2:1，而不是原来那种两块差不多的 3:2 */
 .grid-main {
+  /* 分栏线要绝对定位到两列中间，所以这一层要定位上下文 */
+  position: relative;
   display: grid;
   grid-template-columns: 2fr 1fr;
   /* 24px：卡片之间要"隔得更开"。12~16px 时两块看着像同一组的上下半，
@@ -689,6 +933,24 @@ watch(
   gap: 24px;
   /* 列之间按自身内容高度排，不互相拉扯 */
   align-items: start;
+}
+/* 分栏竖线：画在两列之间那条 24px 缝的正中，不占布局。
+   位置 = 左列宽度（去掉缝后的 2/3）+ 半个缝。
+   用伪元素而不是给左列加 border-right，
+   是因为 border 会把线贴在左列卡片边缘，看着像卡片的边而不是分栏 */
+.grid-main::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* 2px：1px 在这个底色上无论如何都偏细。
+     线变宽后 left 往前收 1px，让线的中心仍然落在缝的正中 */
+  left: calc((100% - 24px) * 2 / 3 + 11px);
+  width: 2px;
+  /* 亮陶土而不是纯白：白线是"高光"，偏灰的边线又显脏；
+     这一档是把主题里的浅陶土提亮，属于同一个色系里的"亮面" */
+  background: var(--hairline);
+  pointer-events: none;
 }
 /* 主区最后一行不再留底边距 */
 .grid-main:last-child {
@@ -709,6 +971,13 @@ watch(
   gap: 24px;
   align-items: stretch;
 }
+/* 并排的两张卡（今日事件 / 计划进度）：150 → 200。
+   ★ 只覆盖 min-height，不动 .panel 本身的 150px —— 那个值还管着
+     窄屏堆叠时的观感；这两张卡只在"并排"这个布局里需要更高。
+   align-items: stretch 保证两张始终等高，不会因为条目数量不同长成阶梯 */
+.grid-sub .panel {
+  min-height: 200px;
+}
 /* 右列竖着叠两张卡：grid 的 gap 只管"列与列"，
    列内部要用自己的 gap 控制上下间距 */
 .stack {
@@ -722,8 +991,28 @@ watch(
   .grid-sub {
     grid-template-columns: 1fr;
   }
+  /* 单列之后没有"两列中间的缝"，分栏线必须撤掉，
+     否则它会横在页面中间 */
+  .grid-main::after {
+    display: none;
+  }
+  /* 窄屏没有横向空间给回顾卡，让它掉到统计下面。
+     仍然保持方块，只是靠左放（撑满宽度会变成一个横向的长条） */
+  .stats-row {
+    flex-direction: column;
+    /* 竖排之后 flex-end 会把整组压到底部，这里改回起头 */
+    justify-content: flex-start;
+    gap: 16px;
+  }
+  .review-card {
+    flex: 0 0 100px;
+    align-self: flex-start;
+  }
   .stats {
-    grid-template-columns: 1fr;
+    /* 窄屏竖着排：横向的 600 封顶没意义了，撤掉 */
+    flex-direction: column;
+    max-width: none;
+    gap: 14px;
   }
 }
 
@@ -887,6 +1176,37 @@ watch(
 .empty-plus {
   font-size: 16px;
   line-height: 1;
+}
+
+/* ── 去年今天：一条窄带，不是卡片 ── */
+/* 左边一道陶土色细线是它唯一的"重"，其余都和纸贴平：
+   它是一条批注，不该和旁边的卡片争高度 */
+.otd {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-left: 2px solid #cdb2a2;
+  border-radius: 0 10px 10px 0;
+  background: rgba(252, 250, 248, 0.55);
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.otd:hover {
+  background: rgba(252, 250, 248, 0.92);
+}
+.otd-head {
+  font-size: 12px;
+  color: #a65a4a;
+}
+/* 标题只给一行：这条带子的作用是"提醒你去年这天写过什么"，
+   不是把内容再读一遍 */
+.otd-line {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── 通用列表行（今日事件 / 最近记录 / 即将到期） ── */
@@ -1229,5 +1549,89 @@ watch(
   margin: auto 0;
   font-size: 13px;
   color: var(--ink-2);
+}
+
+/* ── 今日天气 ──
+   沿用 .panel 的白底 / 圆角 / 投影，只把内边距收一档：
+   它比另外两张便签矮，用 22/24 会让四个图标上下都空出一截。
+   min-height: 0 是为了盖掉 .panel 的 150px —— 这张卡由内容定高 */
+.wx {
+  padding: 18px 24px 14px;
+  min-height: 0;
+}
+/* 不用 .card-head：那个类自带一条下边线，而这张卡的唯一分隔线在底部
+   （标题下面紧跟图标，中间加一条线会把四选一和标题切开） */
+.wx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wx-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+/* 四个等宽：flex: 1 1 0 里的"0"很重要，
+   basis 写成 auto 的话每个按钮会按自己的文字宽度分配，四格右对齐不齐 */
+.wx-item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 0 7px;
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.wx-item:hover:not(:disabled) {
+  background: var(--beige-soft);
+}
+/* 选中 = 米色实底 + 深灰图标，和日历里"重要日子条"的选中语言一致：
+   双色体系里只有实底填充能表达"这个被选中了" */
+.wx-item.on {
+  background: var(--beige-soft);
+  border-color: var(--beige);
+  color: var(--ink);
+}
+.wx-item.on .wx-name {
+  font-weight: 600;
+}
+/* 保存中的 90ms 内锁住按钮，避免连点产生两次 PUT */
+.wx-item:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+/* 键盘走到这里要看得见：纯图标按钮没有文本框，没有焦点圈就等于丢了位置 */
+.wx-item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.wx-ico {
+  width: 26px;
+  height: 26px;
+  /* 未选中是浅暖灰，不是深灰：四个深灰图形会抢走"倒计时数字"的注意力 */
+  color: #b3a9a0;
+}
+.wx-item.on .wx-ico {
+  color: var(--ink);
+}
+.wx-name {
+  font-size: 11px;
+  line-height: 1;
+}
+.wx-foot {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  font-size: 11px;
+  color: var(--ink-3);
 }
 </style>

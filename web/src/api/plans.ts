@@ -27,6 +27,9 @@ export interface PlanItem {
   startDate: string | null   // 'YYYY-MM-DD'，不是 Date
   dueDate: string | null
   status: PlanStatus
+  // 完成日期 'YYYY-MM-DD'，未完成是 null。
+  // 它不参与列表卡片显示，但"本月完成几个计划"靠它
+  doneAt: string | null
   stepCount: number
   doneCount: number
   createdAt: string
@@ -64,6 +67,8 @@ export interface PlanStepItem {
   id: number
   content: string
   isDone: boolean
+  // 打勾那天，没勾是 null
+  doneAt: string | null
   sortOrder: number
 }
 
@@ -106,3 +111,8 @@ export const addStep = (planId: number, content: string) =>
 // 返回完整详情：勾选可能联动改掉 plan.status，只返回 step 的话前端拿不到
 export const setStepDone = (planId: number, stepId: number, isDone: boolean) =>
   http.patch<{ plan: PlanDetail }>(`/plans/${planId}/steps/${stepId}`, { isDone })
+
+// 整单完成 / 整单撤销：一次请求改掉所有步骤、计划状态和完成日期。
+// 不写成前端 for 循环：5 步就是 5 个请求，中途失败会停在"勾了一半"
+export const setPlanDone = (planId: number, done: boolean) =>
+  http.patch<{ plan: PlanDetail }>(`/plans/${planId}/complete`, { done })

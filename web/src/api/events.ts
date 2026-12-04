@@ -104,3 +104,9 @@ export const listCalendar = (from: string, to: string) =>
   http.get<{ list: CalendarEventItem[]; total: number }>('/events/calendar', {
     params: { from, to },
   })
+
+
+// 去年今天：去年同一天写下的记录。
+// 空数组是常态（大部分日子去年没有记录），前端据此整块不渲染
+export const getOnThisDay = () =>
+  http.get<{ date: string; list: EventItem[] }>('/events/on-this-day')

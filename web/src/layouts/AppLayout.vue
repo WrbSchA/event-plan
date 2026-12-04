@@ -25,19 +25,62 @@
         <router-link class="nav-item" to="/calendar" :class="{ 'is-on': activeMenu === 'calendar' }">
           日历
         </router-link>
-        <router-link class="nav-item" to="/settings" :class="{ 'is-on': activeMenu === 'settings' }">
-          设置
-        </router-link>
       </nav>
+
+      <!-- 本月拾光：填住侧边栏中段那片空白，同时是回顾页的第二个入口。
+           margin-top: auto 把它和设置一起推到底部，
+           上面留白就成了"主导航结束了"的信号，而不是"内容没了" -->
+      <router-link class="month-card" :to="`/review/${monthKey}`">
+        <span class="mc-head">
+          <span class="mc-title">本月拾光</span>
+          <svg class="mc-star" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path
+              d="M 9 1 C 9.7 4 10.6 4.9 13.6 5.6 C 10.6 6.3 9.7 7.2 9 10.2 C 8.3 7.2 7.4 6.3 4.4 5.6 C 7.4 4.9 8.3 4 9 1 Z"
+              fill="currentColor"
+            />
+            <path
+              d="M 13 9 C 13.3 10.4 13.7 10.8 15 11.1 C 13.7 11.4 13.3 11.8 13 13.2 C 12.7 11.8 12.3 11.4 11 11.1 C 12.3 10.8 12.7 10.4 13 9 Z"
+              fill="currentColor"
+              opacity="0.65"
+            />
+          </svg>
+        </span>
+        <span class="mc-month">{{ monthNum }}<i>月</i></span>
+        <span class="mc-sub">记录生活中的每一个瞬间。</span>
+        <span class="mc-row">
+          <span>事件记录</span>
+          <b>{{ summary.eventCount }} 条</b>
+        </span>
+        <span class="mc-row">
+          <span>本月推进</span>
+          <b>{{ summary.stepCount }} 步</b>
+        </span>
+        <span class="mc-row mc-go">
+          <span>查看回顾</span>
+          <span>→</span>
+        </span>
+      </router-link>
+
+      <router-link
+        class="nav-item nav-settings"
+        to="/settings"
+        :class="{ 'is-on': activeMenu === 'settings' }"
+      >
+        设置
+      </router-link>
     </aside>
     <div class="main">
       <header class="topbar">
         <span class="hint">记录 · 计划 · 回顾</span>
         <div class="user">
-          <span class="avatar">{{ initial }}</span>
-          <span class="name">{{ auth.user?.nickname }}</span>
-          <!-- 退出按钮 -->
-          <el-button link type="primary" @click="onLogout">退出</el-button> 
+          <!-- 头像 + 昵称整块可点：顶栏最容易被当成"个人入口"的地方，
+               以前只有侧边栏的「设置」能进去，这里点了没反应 -->
+          <router-link class="user-link" to="/settings" title="去设置">
+            <span class="avatar">{{ initial }}</span>
+            <span class="name">{{ auth.user?.nickname }}</span>
+          </router-link>
+          <!-- 退出按钮已移到设置页：顶栏是"看内容"的地方，
+               退出这种低频且有后果的操作不该常驻在最显眼的位置 -->
         </div>
       </header>
       <main class="content">
@@ -49,13 +92,35 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, reactive } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { getSummary } from '@/api/summary'
 
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
+
+// 侧栏的「本月拾光」固定看当前这个月，不跟路由里的月份走 ——
+// 你翻看过去的日历，侧栏还是"本月"
+const monthKey = computed(() => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+})
+const monthNum = computed(() => Number(monthKey.value.slice(5)))
+
+// 用 reactive 而不是 ref：模板里写 summary.eventCount 更短，
+// 两个字段也不会出现"一个更新了一个没更新"的中间态
+const summary = reactive({ eventCount: 0, stepCount: 0 })
+
+onMounted(async () => {
+  try {
+    const r = await getSummary(monthKey.value)
+    summary.eventCount = r.eventCount
+    summary.stepCount = r.stepCount
+  } catch {
+    // 侧栏只是入口，接口失败就保持 0，不弹提示打断当前页面
+  }
+})
 
 // 高亮哪个菜单项，完全由路由的 meta.menu 决定
 // route.meta 是各层 meta 合并后的结果：父路由的 requiresAuth 和子路由的 menu 都在里面
@@ -66,13 +131,6 @@ const activeMenu = computed(() => String(route.meta.menu ?? ''))
 // 防止系统读不存在属性崩溃
 const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
 // 名字那里到时候再限制表情包符号等
-
-async function onLogout() {
-  // 先logout再跳转
-  await auth.logout()
-  router.replace('/login')
-  // 加二次退出确认到时候
-}
 </script>
 
 <style scoped>
@@ -101,6 +159,13 @@ async function onLogout() {
   flex-shrink:0;
   display: flex;
   flex-direction: column;
+  /* ★ 必须显式给高度：flex 拉伸出来的是 border-box，
+     但底部的卡片靠 margin-top: auto 定位，只有侧栏自己有确定高度，
+     那块"自动留白"才有地方可分 */
+  height: 100vh;
+  box-sizing: border-box;
+  /* 侧栏自己滚：菜单 + 小结卡 + 设置在矮屏上也不会被裁掉 */
+  overflow-y: auto;
 }
 .logo h1{
   margin: 0;
@@ -133,6 +198,96 @@ async function onLogout() {
     transparent 100%
   );
   margin: 10px 0 0;
+}
+
+/* ── 本月拾光：侧栏底部的小结卡 ── */
+.month-card {
+  /* 推到底部：上面的导航固定高度，多出来的空白都堆在它之前，
+     于是"留白"变成了主导航结束的信号，而不是内容没加载出来 */
+  margin-top: auto;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  /* 半透明底而不是实心白卡：侧栏本身就是米色实底，
+     实心白卡会像"另一层面板浮在上面"，半透明更像写在纸上 */
+  background: rgba(252, 250, 248, 0.55);
+  text-decoration: none;
+  color: var(--ink);
+  transition: background 0.15s;
+}
+.month-card:hover {
+  background: rgba(252, 250, 248, 0.92);
+}
+.mc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.mc-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.mc-star {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #b99a86;
+}
+.mc-month {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin-top: 4px;
+}
+.mc-month i {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+  margin-left: 2px;
+}
+.mc-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  margin-bottom: 10px;
+}
+/* 三行数字：上边一条极淡的分隔线，行高 5px 上下，
+   让"事件记录 / 本月推进 / 查看回顾"读成一张小表 */
+.mc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  border-top: 1px solid rgba(50, 50, 50, 0.06);
+}
+.mc-row b {
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* 入口行用陶土红：整张卡只有这一处颜色，
+   视线落上去就知道哪一行可以点 */
+.mc-go {
+  padding-bottom: 0;
+  color: var(--danger);
+}
+/* 设置沉到底部：和上面用小节线分开 */
+.nav-settings {
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(50, 50, 50, 0.12);
+  border-radius: 0;
+}
+/* 卡片和设置都不许被 flex 压扁：
+   内容一多，浏览器会按比例压缩 flex 子项，卡片会被压成一条 */
+.month-card,
+.nav-settings {
+  flex-shrink: 0;
 }
 
 .nav-item {
@@ -207,6 +362,21 @@ async function onLogout() {
   align-items: center;
   /* 子元素直接统一间距8px */
   gap: 8px;
+}
+/* 头像 + 昵称：整块是一个胶囊形链接。
+   左边 3px、右边 8px 的内边距让圆形头像不贴边，
+   悬停时底色铺开也才是完整的胶囊，不是半个圆 */
+.user-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.user-link:hover {
+  background: var(--beige-soft);
 }
 /* 圆形头像 */
 .avatar {

@@ -9,6 +9,7 @@ const HomeView = () => import('@/views/HomeView.vue')
 const EventsView = () => import('@/views/EventsView.vue')
 const PlansView = () => import('@/views/PlansView.vue')
 const CalendarView = () => import('@/views/CalendarView.vue')
+const ReviewView = () => import('@/views/ReviewView.vue')
 const SettingsView = () => import('@/views/SettingsView.vue')
 // 全部日程。列表页，不是一级入口，所以侧边栏里没有它
 const DayPlansView = () => import('@/views/DayPlansView.vue')
@@ -42,6 +43,14 @@ const router = createRouter({
         // 日历。meta.menu 用自己的值 'calendar'，
         // 侧边栏靠它判断高亮，不用管 URL 长什么样
         { path: 'calendar', name: 'calendar', component: CalendarView, meta: { menu: 'calendar' } },
+        // 月度回顾。meta.menu 用 'calendar'：它属于日历这条线
+        //（同一个"月"的另一个视角），停在这里时侧边栏「日历」仍然亮
+        {
+          path: 'review/:month?',
+          name: 'review',
+          component: ReviewView,
+          meta: { menu: 'calendar' }
+        },
         { path: 'settings', name: 'settings', component: SettingsView, meta: { menu: 'settings' } },
         // 全部日程。meta.menu 用 'home'：
         // 它属于"今天"这条线，停在 /day-plans 时侧边栏「今天」依然亮

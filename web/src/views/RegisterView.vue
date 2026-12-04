@@ -59,7 +59,7 @@
         <el-form label-position="top" @submit.prevent="onSubmit">
           <el-form-item label="昵称">
             <!-- 双向绑定 -->
-            <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="50">
+            <el-input v-model="form.nickname" placeholder="请输入昵称" maxlength="10">
               <template #suffix>
                 <span
                   v-if="form.nickname"

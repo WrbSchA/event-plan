@@ -24,6 +24,7 @@ model User {
   plans      Plan[]
   dayPlans   DayPlan[]
   milestones Milestone[]
+  dayLogs    DayLog[]
 
   @@map("users")
 }
@@ -72,6 +73,11 @@ model Plan {
   startDate   DateTime?  @map("start_date") @db.Date
   dueDate     DateTime?  @map("due_date") @db.Date
   status      PlanStatus @default(DOING)
+  // 整个计划的完成日期（只到天）。
+  // 为什么不能从步骤推：最后一步勾上那天就是完成日，但"最后一步被取消"时
+  // 这个日期要能跟着清掉；靠 max(steps.done_at) 推，历史勾选会给出假的日期。
+  // 有它之后，"本月完成几个计划"才有一个说得清的口径
+  doneAt      DateTime?  @map("done_at") @db.Date
   createdAt   DateTime   @default(now()) @map("created_at")
 
   user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -86,6 +92,11 @@ model PlanStep {
   planId    Int     @map("plan_id")
   content   String  @db.VarChar(500)
   isDone    Boolean @default(false) @map("is_done")
+  // 打勾的那一天（DATE，不含时分，和项目里其他日期同一种存法）
+  // 为什么不用 updatedAt：取消再勾回来会刷新 updatedAt，
+  // 回顾里"哪天推进了这个计划"就变成了最后一次操作的时间。
+  // 这里要回答的是"进展发生在哪天"，所以单独记一个只增不改的日期
+  doneAt    DateTime? @map("done_at") @db.Date
   sortOrder Int     @default(0) @map("sort_order")
 
   plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
@@ -151,4 +162,35 @@ model Milestone {
   // 首页取"最近的一条"、日历按月取，都是按日期升序
   @@index([userId, date])
   @@map("milestones")
+}
+
+// ── 每天的"天气"这类日级属性
+//
+// 为什么不建一张只有 weather 一列的表：
+//   表按"一天"建，而不是按"天气"建。将来想加"今日一句"或者心情，
+//   加列就行，不用再迁移一次、也不用猜历史数据的意思。
+//
+// 和事件的区别：天气属于"某一天"，心情属于"某件事"。
+// 所以 Event.mood 保留不动，这张表不碰它，避免两个真相。
+model DayLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  date      DateTime @db.Date
+  // '晴' / '多云' / '雨' / '雪'，枚举在接口层用 zod 卡住。
+  // 存字符串不存数字：以后加"风"，不用改数据库、不用查映射表
+  weather   String?  @db.VarChar(8)
+  // 预留：情绪、一句话。现在不用，但先说清楚它们该放哪
+  mood      String?  @db.VarChar(8)
+  note      String?  @db.VarChar(200)
+  // updatedAt：同一天反复改天气时，用"最后改的那次"覆盖而不是新增一行
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // ★ 一天一条：(userId, date) 唯一，upsert 才有落点。
+  //   不加这条约束，"今天"会攒出好几行，谁是最新的说不清
+  @@unique([userId, date])
+  // 月度统计按日期区间扫，走这个索引
+  @@index([userId, date])
+  @@map("day_logs")
 }

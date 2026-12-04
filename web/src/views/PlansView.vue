@@ -143,6 +143,24 @@
 
           <hr class="line" />
 
+          <!-- 整单完成：勾上就把所有步骤一起勾上，再点一下全部撤销。
+               半选（部分完成）用横杠表示，不假装"已完成"，也不空着像"没动" -->
+          <div
+            v-if="detail.steps.length && detail.status !== 'DROPPED'"
+            class="all-row"
+            :class="{ 'is-full': allDone }"
+          >
+            <el-checkbox
+              :model-value="allDone"
+              :indeterminate="partial"
+              :disabled="completing"
+              @change="toggleAll"
+            >
+              全部完成
+            </el-checkbox>
+            <span class="all-hint">{{ doneCount }}/{{ detail.steps.length }}</span>
+          </div>
+
           <div class="steps-head">
             <span class="steps-title">步骤</span>
             <!-- 步数从上面那排状态胶囊挪到这里：它描述的是"步骤"，
@@ -162,6 +180,9 @@
                 @change="toggle(s)"
               />
               <span class="step-text">{{ s.content }}</span>
+              <!-- 打勾那天：和回顾里的"本月推进"同一个口径，
+                   看得到日期，才知道这一步是哪天推的 -->
+              <span v-if="s.doneAt" class="step-day">{{ shortDay(s.doneAt) }}</span>
             </li>
           </ul>
 
@@ -195,6 +216,7 @@ import {
   deletePlan,
   getPlan,
   listPlans,
+  setPlanDone,
   setStepDone,
   updatePlan,
   PLAN_STATUS,
@@ -238,6 +260,19 @@ const pending = ref<Set<number>>(new Set())
 // ── 从 detail.steps 派生，不另存一份计数
 // 这样"勾选 → 进度条 → 2/5 步"永远一致
 const doneCount = computed(() => detail.value?.steps.filter((s) => s.isDone).length ?? 0)
+
+// 整单完成的两个状态：
+//   allDone  —— 有步骤且全勾上，总框实心
+//   partial  —— 勾了一部分，总框显示横杠（indeterminate）
+// 空计划不算完成：否则一个还没写步骤的计划会顶着"已完成"
+const allDone = computed(() => {
+  const steps = detail.value?.steps
+  return !!steps && steps.length > 0 && steps.every((s) => s.isDone)
+})
+const partial = computed(() => doneCount.value > 0 && !allDone.value)
+
+// 一次整单请求在飞的时候锁住，避免连点两下发两次事务
+const completing = ref(false)
 
 const percent = computed(() => {
   // ★ 这里的变量别叫 total，会和外层那个 total ref 同名（读代码时容易看错）
@@ -406,6 +441,35 @@ async function toggle(step: PlanStepItem) {
   } finally {
     pending.value.delete(step.id)
   }
+}
+
+// 整单勾选 / 撤销
+async function toggleAll() {
+  const p = detail.value
+  if (!p || completing.value) return
+  completing.value = true
+  const next = !allDone.value
+  try {
+    const { plan: fresh } = await setPlanDone(p.id, next)
+    // 一次动作改了所有步骤 + 状态 + 完成日期，整份替换最省心，
+    // 逐条乐观更新反而会和中途失败的状态打架
+    detail.value = fresh
+    const hit = list.value.find((x) => x.id === fresh.id)
+    if (hit) {
+      hit.status = fresh.status
+      hit.doneAt = fresh.doneAt
+    }
+    syncListCounts(fresh)
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    completing.value = false
+  }
+}
+
+// '2026-12-04' → '12/04'：步骤行右边只放得下这么多
+function shortDay(d: string) {
+  return d.slice(5).replace('-', '/')
 }
 
 // 手动切状态
@@ -912,6 +976,29 @@ watch(
 }
 
 /* ── 步骤 ── */
+/* ── 整单完成 ── */
+/* 一条浅米底的横条：它是"整张单"的操作，不该和下面每一行步骤长得一样 */
+.all-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: var(--beige-soft);
+  transition: background 0.15s;
+}
+/* 全部勾上之后底再深一点，和"部分完成"区分开 */
+.all-row.is-full {
+  background: #eadfd6;
+}
+.all-hint {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
 .steps-head {
   display: flex;
   align-items: baseline;
@@ -955,10 +1042,19 @@ watch(
   word-break: break-word;
   transition: color 0.15s;
 }
-/* ★ 勾掉之后：灰字 + 划线，一眼能看出做完了 */
+/* 勾掉之后：灰字 + 划线，一眼能看出做完了 */
 .step.done .step-text {
   color: var(--ink-3);
   text-decoration: line-through;
+}
+/* 步骤右侧的打勾日期：靠右、顶部对齐（.step 是 flex-start） */
+.step-day {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding-top: 3px;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 .add-row {
   display: flex;
