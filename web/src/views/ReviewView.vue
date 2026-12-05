@@ -26,6 +26,9 @@
     <!-- ── 年视图：12 个月的高低 + 两句话。
          不做按天列表，也不做标签条 —— 一年放到"天"这个尺度上就没有形状了 -->
     <template v-else-if="isYear && yearData">
+      <!-- 引子：和下面四个数字是同一句话，它只是把话头说出来 -->
+      <p class="lead">这一年，你——</p>
+
       <div class="stats">
         <div class="stat">
           <span class="s-label">记录</span>
@@ -82,6 +85,11 @@
     </template>
 
     <template v-else-if="review">
+      <!-- 引子：这一行是话头，下面四个数字是句子的后半截。
+           做成大字而不是小标题，是因为它不该被当成"分区标题"读，
+           而是该被当成一句正在说出口的话 -->
+      <p class="lead">这一个月，你——</p>
+
       <!-- 四个数字：直接排在纸上，不套卡片。
            它们是一句话拆开说的四段，套四个卡反而把一句话切碎了 -->
       <div class="stats">
@@ -133,16 +141,18 @@
         </div>
 
         <!-- 右列两张卡：上面是"这个月在做什么"的分布，下面是推进了哪些计划。
-             拆开之后各带自己的标题，不用一根发丝线把两件事硬隔开 -->
+             两张卡平分右列高度，和左边的热力卡底部齐平 -->
         <div class="rcol">
-          <!-- 标签分布：用事件已有的四个点色，不引入新颜色 -->
           <div class="card">
             <div class="card-head">
               <span class="card-title">这个月在做什么</span>
               <span class="card-hint">按标签</span>
             </div>
 
-            <ul v-if="review.eventCount" class="bars">
+            <!-- 每个标签都占一行，没记录的显示 0：
+                 维度是固定的，某个月空白不该让这一行"消失"，
+                 否则两个月对比时行数不一样 -->
+            <ul class="bars">
               <li v-for="t in review.tags" :key="t.tag">
                 <span class="b-name">{{ t.tag }}</span>
                 <span class="b-track">
@@ -154,20 +164,18 @@
                 <span class="b-num">{{ t.count }}</span>
               </li>
             </ul>
-            <p v-else class="none">这个月还没有记录</p>
           </div>
 
-          <!-- 计划进展：单独一张卡。
-               只列"本月真的被打过勾"的计划 —— 没动静的不占位置，
-               所以这张表本身就是"这个月推了哪几件事"的答案 -->
+          <!-- 计划进展：只列"本月真的被打过勾"的计划。
+               卡片高度由右列平分，条目多时只让列表在卡内滚动 -->
           <div class="card">
             <div class="card-head">
-              <span class="card-title">计划有新进展</span>
+              <span class="card-title">这个月的计划进展</span>
               <span class="card-hint">{{ review.plans.length }} 个</span>
             </div>
 
-            <ul v-if="visiblePlans.length" class="plan-list">
-              <li v-for="p in visiblePlans" :key="p.id">
+            <ul v-if="review.plans.length" class="plan-list scroll-thin">
+              <li v-for="p in review.plans" :key="p.id">
                 <router-link class="plan-row" :to="`/plans/${p.id}`">
                   <span class="plan-top">
                     <span class="plan-name">{{ p.title }}</span>
@@ -222,6 +230,7 @@
           </li>
         </ul>
       </div>
+
     </template>
   </section>
 </template>
@@ -285,11 +294,6 @@ const percent = computed(() => {
   if (!s || s.total === 0) return 0
   return Math.round((s.done / s.total) * 100)
 })
-
-// ── 计划进展
-// 只显示前 4 条：这张卡要和左边的热力卡等高，
-// 再多就会把热力卡撑出一大截空白
-const visiblePlans = computed(() => review.value?.plans.slice(0, 4) ?? [])
 
 // 进度条分母是"全部步骤"，不是本月的勾选数 ——
 // 这一条要回答"这个计划推进到哪了"，不是"这个月做了几步"
@@ -408,21 +412,26 @@ function shiftMonth(delta: number) {
 // 参数变了就重新拉。immediate 让首屏也走同一条路
 watch(month, load, { immediate: true })
 
-
 </script>
 
 <style scoped>
 /* 整页往里收：这一页信息密（两张并排卡 + 一条通栏列表），
    紧贴侧栏和窗口边缘会显得闷。外层 .content 已有 24px，
-   这里再补 36px，左右实际留白 60px 左右 */
+   这里再补 96px，左右实际留白约 120px —— 内容被"端"在中间，
+   而不是从左边缘一路铺到右边缘 */
 .review {
-  padding: 0 36px;
+  padding: 0 96px;
 }
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* 一条发丝线把"这是哪个月"和下面的内容分开。
+     用 border 而不是额外插一个 <hr>：线属于标题栏的底边，
+     它会跟着 .review 的左右留白走，不会多出一个会掉出去的块级元素 */
+  padding-bottom: 14px;
   margin-bottom: 20px;
+  border-bottom: 1px solid var(--hairline);
 }
 .title {
   font-size: 26px;
@@ -559,6 +568,22 @@ watch(month, load, { immediate: true })
   color: var(--ink-2);
 }
 
+/* ── 引子 ── */
+/* "这一个月，你——" 和下面四个数字连起来才是一句话，
+   所以这里不套卡片、不加分隔线，只让它作为一句话的开头站住。
+   字号 26px：和页面标题同级 —— 它是一整屏的开场白，
+   压得比标题小，读起来就变成"分区小标题"了 */
+.lead {
+  margin: 0;
+  /* 与 .stats 同一个左起点，两行左边缘才成一条直线 */
+  padding-left: 24px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+  color: var(--ink);
+}
+
 /* ── 四个数字 ── */
 .stats {
   display: grid;
@@ -607,12 +632,12 @@ watch(month, load, { immediate: true })
 /* ── 两张卡并排 ── */
 .grid {
   display: grid;
-  /* 左列从 1.35 收到 1.1：热力格子是 aspect-ratio: 1，
-     列一窄，格子跟着变小，整张热力卡的高度自然降下来 */
+  /* 左列 1.1：热力格子是 aspect-ratio: 1，列一窄格子跟着变小，
+     整张热力卡的高度自然降下来 */
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 20px;
-  /* 两列等高：右列两张卡再靠 flex 吃掉剩余高度，和热力卡底部齐平 */
+  /* 两列等高：右列两张卡靠 flex 吃掉剩余高度，和热力卡底部齐平 */
   align-items: stretch;
 }
 /* 右列：两张卡堆叠，间距和主 grid 一致 */
@@ -621,23 +646,76 @@ watch(month, load, { immediate: true })
   flex-direction: column;
   gap: 20px;
   min-width: 0;
+  /* ★ min-height: 0 是卡内滚动能生效的前提：
+     flex 子项默认 min-height: auto（不能小于内容高度），
+     不归零的话计划列表会把卡片撑高，滚动就永远不触发 */
+  min-height: 0;
 }
 /* 两张卡平分右列高度：内容少也撑满，不会缩成两张薄片 */
 .rcol > .card {
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
+  min-height: 0;
 }
-/* 行在卡里均匀分布：卡被拉高后，内容不堆在顶部、下面空一大片 */
-.rcol .bars,
+/* 标题下的留白收一档：14 → 8。
+   右列这两张卡本来就被热力卡的高度框着，标题下再空 14px，
+   四行内容就更往下坠，最后一行容易贴边 */
+.rcol .card-head {
+  margin-bottom: 8px;
+}
+/* 标签行靠上排，不铺满。
+   之前用 space-evenly 是想"卡被拉高时内容别堆在顶部"，
+   但右列高度是热力卡定的：热力一收窄，卡片分到的高度就不够，
+   四行被均铺到贴底，最后一行直接顶出卡片边界。
+   现在让它按内容高度从顶部排，多出来的空间留在卡片下方 */
+.rcol .bars {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  /* 行距从 14 收到 12：四行合计再省 6px，给矮卡多留一点余量 */
+  gap: 12px;
+}
+/* 计划列表：卡高由右列平分决定，条目多时只让列表自己滚 */
 .rcol .plan-list {
   flex: 1;
-  justify-content: space-evenly;
+  min-height: 0;
+  overflow-y: auto;
+  /* ★ 必须显式关掉横向：.plan-row 用了 margin: 0 -8px 让 hover 底色铺出去，
+     宽度比容器大 16px；而 CSS 规定"一个方向 auto、另一个 visible 时，
+     visible 会被算成 auto"，纵向一开、横向也跟着冒出来，
+     卡底就多一根拖不动的空滑块 */
+  overflow-x: hidden;
+  /* 滚动条出现时不要让内容往左跳 */
+  padding-right: 4px;
 }
 /* 空状态在卡里垂直居中 */
 .rcol .card > .none {
   margin: auto 0;
 }
+
+/* ── 细滚动条 ── */
+/* 系统的 15px 灰条在卡片里比边框还抢眼，统一压到 6px */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 92, 76, 0.3) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 10px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(120, 92, 76, 0.3);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 92, 76, 0.5);
+  background-clip: content-box;
+}
+
 .card {
   background: var(--surface);
   border-radius: 12px;
@@ -672,6 +750,11 @@ watch(month, load, { immediate: true })
   grid-template-columns: 16px repeat(7, 1fr);
   gap: 6px;
   align-items: center;
+  /* 热力区整体收窄一档。
+     格子是 aspect-ratio: 1，宽度一收、高度跟着降，
+     整张卡连带右边两列一起变矮 —— 满宽时格子边长约 55，
+     六行就近 400 高，比右列两张卡加起来还高，页面被它一个人撑长 */
+  max-width: 380px;
 }
 .wd {
   font-size: 11px;
@@ -709,6 +792,9 @@ watch(month, load, { immediate: true })
   margin-top: 14px;
   font-size: 11px;
   color: var(--ink-3);
+  /* 和 .heat 同一个宽度：图例的右端要落在格子的右边缘上，
+     不然会贴着卡片右边，和上面的格子对不齐 */
+  max-width: 380px;
 }
 .legend .cell {
   width: 11px;
@@ -925,6 +1011,14 @@ watch(month, load, { immediate: true })
 .inline-link {
   color: var(--ink);
   text-decoration: underline;
+}
+
+/* 中屏（1001~1280）：72px 会把两列卡压得太窄，
+   退到 56px —— 仍比原来的 36 往里收了一档，但不至于挤 */
+@media (max-width: 1280px) and (min-width: 1001px) {
+  .review {
+    padding: 0 76px;
+  }
 }
 
 @media (max-width: 1000px) {

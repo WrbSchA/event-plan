@@ -1,9 +1,17 @@
 <template>
   <section class="page">
     <header class="head">
-      <h2 class="title">计划</h2>
-      <!-- 计数只在「加载完且没出错」时显示，否则会出现 0 条的错误暗示 -->
-      <span v-if="!loading && !error" class="count">共 {{ total }} 条</span>
+      <!-- 标题和说明竖排成一块：说明文字占第二行，
+           但 head-text 的第一行仍是标题，所以外层 baseline 对齐的
+           行为不变 —— 计数和按钮还停在原来那条线上 -->
+      <div class="head-text">
+        <div class="head-line">
+          <h2 class="title">计划</h2>
+          <!-- 计数只在「加载完且没出错」时显示，否则会出现 0 条的错误暗示 -->
+          <span v-if="!loading && !error" class="count">共 {{ total }} 条</span>
+        </div>
+        <p class="sub">记录未来的计划</p>
+      </div>
       <el-button type="primary" class="new-btn" @click="openCreate">新建计划</el-button>
     </header>
 
@@ -618,14 +626,35 @@ watch(
   margin: 0;
   color: var(--ink);
 }
+/* 标题 + 说明：竖排。不写 gap，用 sub 的 margin-top 控制那一档，
+   因为它比"块间距"小得多（3px），用 gap 会显得两块被分开 */
+.head-text {
+  display: flex;
+  flex-direction: column;
+}
+/* 第一行：标题 + 计数，两者仍然基线对齐（和改动前完全一致） */
+.head-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+/* 一行说明：比计数再淡一档、比正文小一号 */
+.sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
 .count {
   font-size: 13px;
   color: var(--ink-3);
 }
 .new-btn {
   margin-left: auto;
-  /* 标题是 baseline 对齐，按钮按基线对会被压低，单独扳回来 */
-  align-self: center;
+  /* 原来是 align-self: center（当时这一行只有标题一行，效果就是和标题齐）。
+     现在标题下面多了一行说明，center 会把按钮压到两行之间，
+     改成 flex-start 让它继续和标题那一行对齐 */
+  align-self: flex-start;
 }
 
 /* ── 状态胶囊 ── */

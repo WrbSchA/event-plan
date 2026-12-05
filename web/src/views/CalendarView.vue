@@ -2,7 +2,10 @@
   <section>
     <header class="head">
       <div class="head-left">
-        <h2 class="title">日历</h2>
+        <div class="head-text">
+          <h2 class="title">日历</h2>
+          <p class="sub">标记重要的日子</p>
+        </div>
         <!-- 回顾入口放在这里而不是侧边栏：你正看着这个月的格子，
              点进去看到的就是同一个月的统计，语境是连着的。
              加进侧边栏会变成第六个入口，这个站就成了功能集合。
@@ -443,7 +446,10 @@ watch(
 <style scoped>
 .head {
   display: flex;
-  align-items: center;
+  /* ★ 原来是 center：左块多了"标题 + 说明"两行之后，右下的月份按钮组
+     会被垂直居中到两行之间，看起来像掉下去了。
+     改 flex-start + 各自 margin-top，让右边仍对齐在"标题那一行" */
+  align-items: flex-start;
   justify-content: space-between;
   margin-bottom: 16px;
 }
@@ -451,9 +457,22 @@ watch(
    又不至于远到像两个不相干的东西 */
 .head-left {
   display: flex;
-  align-items: center;
+  /* 同 .head：回顾卡只跟标题那一行对齐，不被说明文字拉到中间 */
+  align-items: flex-start;
   gap: 14px;
   min-width: 0;
+}
+/* 标题 + 说明：竖排。不写 gap，用 sub 的 margin-top 控制那一档 */
+.head-text {
+  display: flex;
+  flex-direction: column;
+}
+/* 一行说明：比计数再淡一档、比正文小一号 */
+.sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
 }
 .title {
   /* 26px / 600：和事件页标题同一档。
@@ -467,6 +486,8 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
+  /* 24px 的小按钮在 26px 字号的标题行（行盒约 31px）里居中，往下 4px */
+  margin-top: 4px;
 }
 .ym {
   font-size: 14px;
@@ -483,6 +504,8 @@ watch(
   /* 26px = 标题的字面高度，不是它的行盒。
      上一版用 32（行盒高）还是显得卡片比字"胖"，直接压到字号高度 */
   height: 26px;
+  /* 26px 的卡片在 31px 的标题行盒里居中，往下 3px 才和字的中线齐平 */
+  margin-top: 3px;
   padding: 0 12px;
   border-radius: 7px;
   background: #f5e9e3;
