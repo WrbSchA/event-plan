@@ -210,6 +210,7 @@ import {
   moodFace,
   type EventTag,
 } from '@/constants/event'
+import { usePageCache } from '@/stores/pageCache'
 
 const route = useRoute()
 const router = useRouter()
@@ -263,6 +264,57 @@ function readQuery() {
   const to = route.query.to
   dateRange.value =
     typeof from === 'string' && typeof to === 'string' && from && to ? [from, to] : null
+}
+
+// 当前筛选条件，用来判断缓存是否还对得上
+function filterKey() {
+  return [
+    keyword.value,
+    tag.value ?? '',
+    dateRange.value?.[0] ?? '',
+    dateRange.value?.[1] ?? '',
+  ].join('|')
+}
+
+// 列表缓存
+const CACHE_KEY = 'events'
+type EventsCache = {
+  key: string
+  list: EventItem[]
+  total: number
+  page: number
+  selectedId: number | null
+  detail: EventItem | null
+}
+
+const pageCache = usePageCache()
+// 有缓存时，下一次刷新不显示骨架屏
+let silent = false
+// 只在首次进入时尝试恢复
+let restored = false
+
+// 用缓存垫上：筛选条件不一致就不用
+function restoreCache() {
+  const c = pageCache.get<EventsCache>(CACHE_KEY)
+  if (!c || c.key !== filterKey()) return
+  list.value = c.list
+  total.value = c.total
+  page.value = c.page
+  selectedId.value = c.selectedId
+  detail.value = c.detail
+  silent = true
+}
+
+// 写入缓存
+function saveCache() {
+  pageCache.set(CACHE_KEY, {
+    key: filterKey(),
+    list: list.value,
+    total: total.value,
+    page: page.value,
+    selectedId: selectedId.value,
+    detail: detail.value,
+  })
 }
 
 // 判断 query 是否等价
@@ -348,22 +400,31 @@ function buildQuery(p: number): ListEventsQuery {
 }
 
 async function load() {
-  loading.value = true
-  error.value = null
+  // 有缓存时静默刷新，不闪骨架屏
+  const quiet = silent
+  silent = false
+  if (!quiet) {
+    loading.value = true
+    error.value = null
+  }
   try {
     const data = await listEvents(buildQuery(1))
     list.value = data.list
     total.value = data.total
     page.value = 1
     await pickSelection()
+    error.value = null
+    saveCache()
   } catch (e) {
-    // 切到错误态
-    const err = e as { response?: { data?: { message?: string } } }
-    error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
-    list.value = []
-    total.value = 0
-    detail.value = null
-    selectedId.value = null
+    // 静默刷新失败时保留旧数据
+    if (!quiet) {
+      const err = e as { response?: { data?: { message?: string } } }
+      error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
+      list.value = []
+      total.value = 0
+      detail.value = null
+      selectedId.value = null
+    }
   } finally {
     // 结束加载
     loading.value = false
@@ -388,6 +449,7 @@ async function loadMore() {
 
     // 空页把总数对齐
     if (data.list.length === 0) total.value = list.value.length
+    saveCache()
   } catch {
     // 保留已有数据
   } finally {
@@ -452,6 +514,7 @@ function select(item: EventItem) {
   if (String(route.params.id) === String(item.id)) return
   // replace 不堆历史
   router.replace({ name: 'events', params: { id: String(item.id) }, query: route.query })
+  saveCache()
 }
 
 // 新建 / 编辑 / 删除
@@ -548,6 +611,11 @@ watch(
   ],
   () => {
     readQuery()
+    // 首次进入先用缓存垫上
+    if (!restored) {
+      restored = true
+      restoreCache()
+    }
     load()
   },
   { immediate: true },

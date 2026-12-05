@@ -230,6 +230,7 @@ import {
   type PlanStepItem,
 } from '@/api/plans'
 import PlanFormDialog from '@/components/PlanFormDialog.vue'
+import { usePageCache } from '@/stores/pageCache'
 
 const route = useRoute()
 const router = useRouter()
@@ -325,6 +326,44 @@ function readQuery() {
       : ''
 }
 
+// 列表缓存
+const CACHE_KEY = 'plans'
+type PlansCache = {
+  key: string
+  list: PlanItem[]
+  total: number
+  selectedId: number | null
+  detail: PlanDetail | null
+}
+
+const pageCache = usePageCache()
+// 有缓存时，下一次刷新不显示骨架屏
+let silent = false
+// 只在首次进入时尝试恢复
+let restored = false
+
+// 用缓存垫上：筛选条件不一致就不用
+function restoreCache() {
+  const c = pageCache.get<PlansCache>(CACHE_KEY)
+  if (!c || c.key !== statusFilter.value) return
+  list.value = c.list
+  total.value = c.total
+  selectedId.value = c.selectedId
+  detail.value = c.detail
+  silent = true
+}
+
+// 写入缓存
+function saveCache() {
+  pageCache.set(CACHE_KEY, {
+    key: statusFilter.value,
+    list: list.value,
+    total: total.value,
+    selectedId: selectedId.value,
+    detail: detail.value,
+  })
+}
+
 function setStatusFilter(s: PlanStatus | null) {
   // 再点一次取消筛选
   const next = statusFilter.value === (s ?? '') ? null : s
@@ -334,8 +373,13 @@ function setStatusFilter(s: PlanStatus | null) {
 // 加载
 
 async function load() {
-  loading.value = true
-  error.value = null
+  // 有缓存时静默刷新，不闪骨架屏
+  const quiet = silent
+  silent = false
+  if (!quiet) {
+    loading.value = true
+    error.value = null
+  }
   try {
     const data = await listPlans({
       page: 1,
@@ -344,11 +388,16 @@ async function load() {
     })
     list.value = data.list
     total.value = data.total
+    error.value = null
+    saveCache()
   } catch (e) {
-    const err = e as { response?: { data?: { message?: string } } }
-    error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
-    list.value = []
-    total.value = 0
+    // 静默刷新失败时保留旧数据
+    if (!quiet) {
+      const err = e as { response?: { data?: { message?: string } } }
+      error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
+      list.value = []
+      total.value = 0
+    }
   } finally {
     // 结束加载
     loading.value = false
@@ -360,6 +409,7 @@ async function loadDetail(id: number) {
   detailLoading.value = true
   try {
     detail.value = (await getPlan(id)).plan
+    saveCache()
   } catch {
     // 清空详情
     detail.value = null
@@ -557,6 +607,11 @@ watch(
   () => route.query.status,
   () => {
     readQuery()
+    // 首次进入先用缓存垫上
+    if (!restored) {
+      restored = true
+      restoreCache()
+    }
     load()
   },
   { immediate: true },
