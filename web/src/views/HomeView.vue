@@ -360,6 +360,7 @@ import { daysBetween, upcoming } from '@/utils/milestone'
 import DayPlanDialog from '@/components/DayPlanDialog.vue'
 import { TAG_COLOR } from '@/constants/event'
 import { useAuthStore } from '@/stores/auth'
+import { usePageCache } from '@/stores/pageCache'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -388,6 +389,37 @@ function toKey(d: Date) {
 
 // 今天的日期，本地时区
 const todayKey = computed(() => toKey(new Date()))
+
+// 首页缓存
+const CACHE_KEY = 'home'
+type HomeCache = {
+  day: string
+  items: DayPlanItem[]
+  todayEvents: EventItem[]
+  recentEvents: EventItem[]
+  plans: PlanItem[]
+  milestones: MilestoneItem[]
+  dayLog: DayLogResult | null
+  onThisDay: { date: string; list: EventItem[] } | null
+}
+
+// 先读缓存垫上：切回来时不闪骨架屏
+const pageCache = usePageCache()
+const rawCache = pageCache.get<HomeCache>(CACHE_KEY)
+// 跨天不用旧缓存，避免早上看到昨天的日程
+const cache = rawCache && rawCache.day === todayKey.value ? rawCache : null
+if (cache) {
+  items.value = cache.items
+  todayEvents.value = cache.todayEvents
+  recentEvents.value = cache.recentEvents
+  plans.value = cache.plans
+  milestones.value = cache.milestones
+  dayLog.value = cache.dayLog
+  onThisDay.value = cache.onThisDay
+}
+
+// 有缓存时，刷新走静默模式
+let silent = !!cache
 
 const todayLabel = computed(() => {
   const d = new Date()
@@ -529,6 +561,7 @@ async function pickWeather(w: string) {
   try {
     // 接口直接返回最新数据
     dayLog.value = await setWeather(todayKey.value, next)
+    saveCache()
   } catch {
     // 解锁按钮
   } finally {
@@ -536,10 +569,27 @@ async function pickWeather(w: string) {
   }
 }
 
+// 写入缓存，供下次切回来先渲染
+function saveCache() {
+  pageCache.set(CACHE_KEY, {
+    day: todayKey.value,
+    items: items.value,
+    todayEvents: todayEvents.value,
+    recentEvents: recentEvents.value,
+    plans: plans.value,
+    milestones: milestones.value,
+    dayLog: dayLog.value,
+    onThisDay: onThisDay.value
+  })
+}
+
 // 加载首页数据
 async function load() {
-  loading.value = true
-  error.value = null
+  // 有缓存时静默刷新：不闪骨架屏，失败也不清空
+  if (!silent) {
+    loading.value = true
+    error.value = null
+  }
 
   // 日期筛选只用 YYYY-MM-DD
   const today = todayKey.value
@@ -574,16 +624,21 @@ async function load() {
     recentEvents.value = recentRes.list
     plans.value = planRes.list
     milestones.value = mileRes
+    saveCache()
   } catch (e) {
-    const err = e as { response?: { data?: { message?: string } } }
-    error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
-    items.value = []
-    todayEvents.value = []
-    recentEvents.value = []
-    plans.value = []
-    milestones.value = []
+    // 静默刷新失败：保留旧数据，不打断阅读
+    if (!silent) {
+      const err = e as { response?: { data?: { message?: string } } }
+      error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
+      items.value = []
+      todayEvents.value = []
+      recentEvents.value = []
+      plans.value = []
+      milestones.value = []
+    }
   } finally {
     loading.value = false
+    silent = true
   }
 }
 
@@ -592,6 +647,7 @@ async function refreshPlan() {
   try {
     const { plan } = await getDayPlan(todayKey.value)
     items.value = plan?.items ?? []
+    saveCache()
   } catch {
     // 保留旧数据
   }
@@ -601,6 +657,7 @@ async function refreshPlan() {
 async function loadWeather() {
   try {
     dayLog.value = await getDayLog(todayKey.value)
+    saveCache()
   } catch {
     // 失败时保持空态
   }
@@ -610,8 +667,9 @@ async function loadWeather() {
 async function loadOnThisDay() {
   try {
     onThisDay.value = await getOnThisDay()
+    saveCache()
   } catch {
-    onThisDay.value = null
+    // 失败时保留旧数据
   }
 }
 
