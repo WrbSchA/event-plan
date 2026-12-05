@@ -1,9 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="拾光">
-  <rect width="32" height="32" rx="8" fill="#A65A4A" />
-  <path
-    d="M9 11.5h14M9 16h14M9 20.5h8.5"
-    stroke="#F7F2ED"
-    stroke-width="2.6"
-    stroke-linecap="round"
-  />
+  <!-- 图标原文：一支羽毛 + 一颗星。
+       羽毛 = 写下，星 = 拾起的那一点光。
+       所有颜色都从站点的米色/陶土族里取，星用 #B27F68（陶土降饱和），
+       和羽毛 #AE886C 同色相但深一档 —— 星要能被看见，但不能跳出画面。 -->
+  <defs>
+    <!-- 奶油纸底：左上偏白、右下偏暖，模拟光从上方落下来的感觉 -->
+    <linearGradient id="paper" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FCF6F0" />
+      <stop offset="1" stop-color="#E8D5C4" />
+    </linearGradient>
+  </defs>
+
+  <!-- 底：留 0.4 的内缩，否则 0.8 的描边有一半会被画布裁掉 -->
+  <rect x="0.4" y="0.4" width="31.2" height="31.2" rx="7.6"
+    fill="url(#paper)" stroke="#E3CEBE" stroke-width="0.8" />
+
+  <!-- 羽片：左下起笔、右上收锋 -->
+  <path d="M22,7.4 C16,9 11,13.6 8.2,23.6 C12.6,20.6 18,16.6 22,7.4Z" fill="#AE886C" />
+
+  <!-- 羽轴：一条亮线，让羽片不像一块实心色 -->
+  <path d="M22,7.4 L9.6,22.4" stroke="#FBF3EC" stroke-width="0.9" opacity="0.55" fill="none" />
+
+  <!-- 落笔后的那一笔：托住羽毛，也让底部不至于空 -->
+  <path d="M8.6,26.6 Q13.4,23.6 18.4,26" stroke="#C9A88E" stroke-width="1.6"
+    stroke-linecap="round" fill="none" />
+
+  <!-- 星：四角内凹，凹口用二次曲线收，比直线折角柔和 -->
+  <path d="M25.4,15.4 Q25.9,17.7 28.2,18.2 Q25.9,18.7 25.4,21 Q24.9,18.7 22.6,18.2 Q24.9,17.7 25.4,15.4Z"
+    fill="#B27F68" />
 </svg>
