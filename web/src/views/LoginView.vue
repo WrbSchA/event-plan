@@ -1,3 +1,4 @@
+<!-- 登录页：邮箱密码登录 -->
 <template>
   <div class="auth-wrap">
     <div class="stars" aria-hidden="true">
@@ -14,7 +15,7 @@
           animationDuration: s.duration + 's',
         }"
       ></span>
-      <!-- 大空心星：数量少、位置手选，才像设计过的 -->
+      <!-- 大空心星 -->
       <svg
         v-for="(s, i) in bigStars"
         :key="'big' + i"
@@ -52,7 +53,7 @@
       <el-form label-position="top" @submit.prevent="onSubmit">
         <el-form-item label="邮箱">
           <el-input v-model="form.email" placeholder="请输入邮箱">
-            <!-- 自定义后缀：只放一个 ×，不用 clearable 那个带圆圈的内置图标 -->
+            <!-- 自定义清空按钮 -->
             <template #suffix>
               <span
                 v-if="form.email"
@@ -71,7 +72,7 @@
             placeholder="请输入密码"
             @keyup.enter="onSubmit"
           >
-            <!-- × 和眼睛会并排显示：插槽内容在前，眼睛图标在后 -->
+            <!-- 清空按钮与眼睛并排 -->
             <template #suffix>
               <span
                 v-if="form.password"
@@ -101,9 +102,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 
-// 只在组件创建时算一次随机值。
-// 如果写在模板里（比如 :style="{ left: Math.random()*100 + '%' }"），
-// 每次重新渲染位置都会变，星星会乱跳
+// 星星位置只算一次
 const stars = Array.from({ length: 24 }, () => ({
   x: Math.random() * 100,               // 横向位置 %
   y: Math.random() * 100,               // 纵向位置 %
@@ -150,25 +149,23 @@ async function onSubmit() {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  /* 无彩色底：粉蓝渐变去掉了，页面就是一张米色纸。
-     星星浮在这张纸上，靠灰度而不是靠彩色发亮 */
+/* 米色纸底 */
   background: var(--bg-page);
-  position: relative;   /* ★ 让星星以它为定位基准 */
-  overflow: hidden;     /* ★ 星星不会溢出到页面外 */
+  position: relative;   /* 星星定位基准 */
+  overflow: hidden;     /* 星星不溢出 */
 }
 
 .stars {
   position: absolute;
-  inset: 0;             /* top/right/bottom/left 全 0，铺满 */
-  pointer-events: none; /* ★ 不挡住输入框和按钮的点击 */
+  inset: 0;             /* 铺满 */
+  pointer-events: none; /* 不挡点击 */
   z-index: 0;
 }
 .star {
   position: absolute;
-  /* 深灰半透明：淡黄星在米色纸上完全看不见，
-     而纯黑又太实，半透明深灰才是"铅笔点的星" */
+  /* 深灰半透明 */
   background: rgba(50, 50, 50, 0.22);
-  /* 五角星的十个顶点：5 个外点 + 5 个内点 */
+  /* 五角星顶点 */
   clip-path: polygon(
     50% 0%,   61% 35%,  98% 35%,  68% 57%,  79% 91%,
     50% 70%,  21% 91%,  32% 57%,  2% 35%,   39% 35%
@@ -177,8 +174,7 @@ async function onSubmit() {
   will-change: opacity, transform;
 }
 .star:nth-child(3n) {
-  /* 每三颗稍深一点：星星要疏密不齐才像夜空，
-     全都一个浓度会变成"撒了沙子" */
+  /* 每三颗稍深 */
   background: rgba(50, 50, 50, 0.34);
 }
 @keyframes twinkle {
@@ -193,12 +189,12 @@ async function onSubmit() {
 }
 .star-outline {
   position: absolute;
-  /* 空心大星：深灰细线，像钢笔画在纸上 */
+  /* 空心大星 */
   color: rgba(50, 50, 50, 0.55);
   opacity: 0.5;
   pointer-events: none;
   transform-origin: 50% 50%;
-  /* 一层很淡的光晕：不要发光，要"纸上的墨稍微洇开" */
+  /* 淡光晕 */
   filter: drop-shadow(0 0 6px rgba(50, 50, 50, 0.12));
   animation: star-glow 7s ease-in-out infinite;
 }
@@ -219,14 +215,13 @@ async function onSubmit() {
 .table{
   display: flex;
   height: 470px;
-  /* 米色纸：整张卡的底就是品牌米色，
-     文字用深灰压在上面——这是这套双色配色最有分量的一处用色 */
+  /* 米色卡片 */
   background: var(--beige);
   border-radius: 14px;
-  /* 阴影用深灰而不是纯黑：纯黑投在米色上会发脏 */
+  /* 深灰阴影 */
   box-shadow: 0 2px 6px rgba(50, 50, 50, 0.06), 0 24px 48px rgba(50, 50, 50, 0.12);
-  position: relative;   /* ★ */
-  z-index: 1;           /* ★ 盖住星星层 */
+  position: relative;   /* 定位基准 */
+  z-index: 1;           /* 盖住星星 */
 }
 .auth-wel{
   width: 360px;
@@ -234,17 +229,16 @@ async function onSubmit() {
   position: relative;
 }
 .auth-wel::after {
-  content: '';             /* 伪元素必须有 content 才会渲染，哪怕空字符串 */
+  content: '';             /* 伪元素必须有 content */
   position: absolute;
   top: 10px;
   bottom: 10px;
-  right: -1px;             /* 压在两个小盒子的交界线上 */
+  right: -1px;             /* 压在交界线上 */
   width: 1px;
-  /* 分隔线用"深灰 16%"，和卡片是同色系，
-     不会出现一条白线或者灰线把米色切开 */
+  /* 分隔线 */
   background: rgba(50, 50, 50, 0.16);
-  box-shadow: 4px 0 10px rgba(50, 50, 50, 0.06);   /* 向右的阴影 */
-  pointer-events: none;    /* 不挡住鼠标点击 */
+  box-shadow: 4px 0 10px rgba(50, 50, 50, 0.06);   /* 向右阴影 */
+  pointer-events: none;    /* 不挡点击 */
 }
 
 .auth-wel h1{
@@ -263,11 +257,11 @@ async function onSubmit() {
 .pattern{
   width: 150px;
   height: 150px;
-  /* 圆里放"^-^"：底色用卡片更亮一档的纸色，边框一圈深灰细线 */
+  /* 圆形笑脸 */
   background: var(--surface);
   border: 2px solid rgba(50, 50, 50, 0.18);
-  border-radius: 50%;          /* 变成圆 */
-  box-sizing: border-box;      /* 让边框算在 150px 之内 */
+  border-radius: 50%;          /* 圆形 */
+  box-sizing: border-box;      /* 边框含在宽度内 */
   margin: 70px auto 0;
   display: flex;
   align-items: center;
@@ -290,37 +284,27 @@ async function onSubmit() {
   color: var(--ink);
   text-align: center;
 }
-/* ── 输入框：米色细边 + 柔和外阴影 ──
-   Element Plus 的"边框"不是 border，而是 .el-input__wrapper 上的一层
-   inset box-shadow，所以写 border-color 完全无效。
-   三个状态各由一个 CSS 变量控制：默认 / 悬停 / 聚焦。
-   ★ 这些变量必须写在 .el-input 自己身上：它在内部重新声明了同名变量，
-     写在 .auth-card 上会被 .el-input 自己的声明覆盖，改了不生效。 */
+/* 输入框边框与阴影 */
 .auth-card :deep(.el-input) {
-  --el-input-border-color: #cbbdb4;        /* 默认：比米色深一档的边 */
-  --el-input-hover-border-color: #a99f97;  /* 悬停：再深一档 */
-  --el-input-focus-border-color: var(--ink); /* 聚焦：深灰，和按钮同色 */
+  --el-input-border-color: #cbbdb4;        /* 默认 */
+  --el-input-hover-border-color: #a99f97;  /* 悬停 */
+  --el-input-focus-border-color: var(--ink); /* 聚焦 */
   --el-input-border-radius: 8px;
-  /* 输入框底色用更亮的纸色：米色卡上的输入框必须"提亮"才看得出是输入区 */
+  /* 输入框底色 */
   --el-input-bg-color: var(--surface);
 
-  /* 外阴影挂在 .el-input 上，而不是 __wrapper 上：
-     Element Plus 在 hover / is-focus 时会**整条重写** __wrapper 的 box-shadow，
-     写在那里的话一悬停阴影就没了。.el-input 这层它不碰。 */
+  /* 外阴影挂在外层 */
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(50, 50, 50, 0.06);
   transition: box-shadow 0.2s ease;
 }
 
-/* 聚焦时阴影加深：边框变深灰的同时"浮起来"一点，层次更明显 */
+/* 聚焦阴影加深 */
 .auth-card :deep(.el-input:focus-within) {
   box-shadow: 0 4px 14px rgba(50, 50, 50, 0.12);
 }
 
-/* ── 自己写的清空按钮 ──
-   纯 × 字符，有内容就一直显示（不受 hover 影响），
-   也没有 Element Plus 内置那个圆圈外框。
-   不用加 pointer-events：外层 .el-input__suffix-inner 已经是 all。 */
+/* 清空按钮 */
 .clear-x {
   display: inline-flex;
   align-items: center;
@@ -331,7 +315,7 @@ async function onSubmit() {
   line-height: 1;
   color: var(--ink-3);
   cursor: pointer;
-  user-select: none;      /* 连点不会选中文字 */
+  user-select: none;      /* 不选中文字 */
   transition: color 0.15s;
 }
 
@@ -339,8 +323,7 @@ async function onSubmit() {
   color: var(--ink);
 }
 
-/* 登录按钮：深灰实底 + 米白字。
-   整套只有两个颜色，所以"主操作"必须靠明度反转来强调 */
+/* 主按钮配色 */
 .auth-card :deep(.el-button--primary) {
   --el-button-bg-color: var(--ink);
   --el-button-border-color: var(--ink);
@@ -362,7 +345,7 @@ async function onSubmit() {
   color: var(--ink-2);
   text-align: center;
 }
-/* 链接没有颜色可用：深灰 + 下划线 */
+/* 链接 */
 .switch a {
   color: var(--ink);
   text-decoration: underline;

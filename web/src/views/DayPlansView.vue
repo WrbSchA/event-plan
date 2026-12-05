@@ -1,16 +1,13 @@
+<!-- 全部日程页：按日期列出所有日程，点卡片查看/编辑 -->
 <template>
   <section>
+    <!-- 页头：返回 + 标题 + 总数 + 今天的日程 -->
     <header class="head">
-      <!-- 返回「今天」。
-           ★ 用 router-link 而不是 el-button + router.back()：
-             ① 它渲染成 <a href="/">，可以中键新开、可以右键复制链接
-             ② router.back() 是"回上一页"，用户从别处直接进来时
-                （比如刷新、从收藏夹打开）会退到浏览器首页甚至退不出去；
-                这里语义明确是"去哪里"，不是"退一步" -->
+      <!-- 返回今天 -->
       <router-link class="back" to="/" title="回到今天">←</router-link>
       <h2 class="title">全部日程</h2>
       <span v-if="!loading && !error" class="count">共 {{ total }} 张</span>
-      <!-- margin-left: auto 把按钮顶到最右，不用再套一层 flex:1 的占位 -->
+      <!-- 顶到最右 -->
       <el-button
         type="primary"
         style="margin-left: auto"
@@ -20,22 +17,26 @@
       </el-button>
     </header>
 
+    <!-- 状态一：加载中 -->
     <div v-if="loading" class="panel">
       <el-skeleton :rows="4" animated />
     </div>
 
+    <!-- 状态二：加载失败 -->
     <div v-else-if="error" class="panel state">
       <p class="state-title">加载失败了</p>
       <p class="state-tip">{{ error }}</p>
       <el-button @click="load">重试</el-button>
     </div>
 
+    <!-- 状态三：空状态 -->
     <div v-else-if="list.length === 0" class="panel state">
       <p class="state-title">还没有任何日程</p>
       <p class="state-tip">回「今天」排一张，这里就会多一个格子。</p>
       <el-button type="primary" @click="router.push('/')">回今天</el-button>
     </div>
 
+    <!-- 卡片墙 -->
     <template v-else>
       <div class="cards">
         <article
@@ -45,27 +46,26 @@
           @click="openDate(d.planDate)"
         >
           <div class="card-head">
-            <!-- 只显示年月日，按需求来 -->
+            <!-- 日期 -->
             <h3 class="card-date">{{ d.planDate }}</h3>
+            <!-- 今天小标 -->
             <span v-if="d.editable" class="pill">今天</span>
           </div>
 
-          <!-- 一行小字：条数 + 首末时间。
-               如果嫌多，删掉这行对功能没有任何影响 -->
+          <!-- 条数 + 首末时间 -->
           <p class="card-meta">
             {{ d.itemCount }} 项
             <template v-if="d.firstStart"> · {{ d.firstStart }}–{{ d.lastEnd }}</template>
           </p>
 
           <div class="card-foot">
-            <!-- ★ @click.stop 必须加：
-                 按钮在卡片内部，不阻止冒泡会同时触发卡片的 openDate，
-                 用户点删除会先弹出详情弹窗 -->
+            <!-- 阻止冒泡，否则点删除会同时打开详情 -->
             <el-button link type="danger" @click.stop="onDelete(d)">删除</el-button>
           </div>
         </article>
       </div>
 
+      <!-- 分页 -->
       <div v-if="total > size" class="pager">
         <el-pagination
           layout="prev, pager, next"
@@ -78,9 +78,7 @@
       </div>
     </template>
 
-    <!-- 只读弹窗：readonly 传 true，
-         但弹窗内部还会看服务端返回的 editable，
-         今天的表从这里打开依然可编辑（符合"今天可改"） -->
+    <!-- 详情弹窗：今天的可编辑，其余只读 -->
     <DayPlanDialog v-model="dialogVisible" :date="activeDate" @deleted="load" @saved="load" />
   </section>
 </template>
@@ -96,6 +94,7 @@ import { useAuthStore } from '@/stores/auth'
 const router = useRouter()
 const auth = useAuthStore()
 
+// 列表状态
 const list = ref<DayPlanSummary[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -103,21 +102,24 @@ const size = ref(12)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
+// 弹窗状态
 const dialogVisible = ref(false)
 const activeDate = ref('')
 
-// 今天的 date key，用于"今天的日程"按钮
+// 今天的日期，YYYY-MM-DD
 const todayKey = computed(() => {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 })
 
+// 打开某天的详情
 function openDate(date: string) {
   activeDate.value = date
   dialogVisible.value = true
 }
 
+// 拉当前页数据
 async function load() {
   loading.value = true
   error.value = null
@@ -125,8 +127,7 @@ async function load() {
     const res = await listDayPlans({ page: page.value, size: size.value })
     list.value = res.list
     total.value = res.total
-    // 删掉最后一页的最后一张后，当前页可能已经空了，
-    // 这时自动退回上一页，避免用户看到"空白页 + 还有 1 页"
+    // 页码越界时回退一页
     if (list.value.length === 0 && page.value > 1) {
       page.value -= 1
       await load()
@@ -140,11 +141,13 @@ async function load() {
   }
 }
 
+// 翻页
 function onPageChange(p: number) {
   page.value = p
   load()
 }
 
+// 删除整张日程
 async function onDelete(d: DayPlanSummary) {
   try {
     await ElMessageBox.confirm(`删除 ${d.planDate} 的整张日程？删除后不能恢复。`, '删除日程', {
@@ -153,7 +156,7 @@ async function onDelete(d: DayPlanSummary) {
       cancelButtonText: '取消'
     })
   } catch {
-    // 点取消
+    // 取消
     return
   }
 
@@ -166,7 +169,7 @@ async function onDelete(d: DayPlanSummary) {
   }
 }
 
-// 登录态变了就重新拉（和其他页面一致）
+// 登录态变化时重新加载
 watch(
   () => auth.user?.id,
   () => {
@@ -177,40 +180,30 @@ watch(
 </script>
 
 <style scoped>
+/* 页头 */
 .head {
   display: flex;
-  /* baseline 让 20px 的标题和 13px 的「共 N 张」按文字底部对齐。
-     注意：加了圆形返回按钮之后，它不能用 baseline（会歪），
-     所以要给它单独写 align-self: center —— 见下面的 .back */
+  /* 标题与计数按文字基线对齐 */
   align-items: baseline;
   gap: 10px;
   margin-bottom: 16px;
 }
-/* 返回按钮：一个 28px 的浅色圆钮。
-   为什么不用 el-button：Element 的按钮有固定高度和左右 padding，
-   在这里会把标题行撑高、也让「←」和标题的视觉重量失衡 */
+/* 返回按钮 */
 .back {
-  /* ★ 抵消父级的 align-items: baseline。
-     baseline 对齐时，这个圆钮的"基线"是它内部文字的基线，
-     它会被往下推一截，看上去比标题低半行 */
+  /* 抵消父级 baseline 对齐 */
   align-self: center;
   flex-shrink: 0;
-  /* 固定尺寸 + flex 居中：让 ← 正好落在圆心 */
   width: 28px;
   height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  /* 半透明白：背景是粉蓝渐变，纯白会显得太亮、边缘太硬 */
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid var(--card-border);
   color: var(--ink-2);
-  /* <a> 默认带下划线，必须清掉 */
   text-decoration: none;
   font-size: 16px;
-  /* line-height: 1 让"←"这个字形垂直居中得准；
-     不写的话继承 1.5，箭头会偏上 */
   line-height: 1;
   transition:
     background 0.15s,
@@ -221,8 +214,6 @@ watch(
   color: var(--ink);
 }
 .title {
-  /* 26px / 600：和其它四个页面统一（原本 20px / 500，
-     切页面时标题会突然变小） */
   font-size: 26px;
   font-weight: 600;
   margin: 0;
@@ -232,6 +223,8 @@ watch(
   font-size: 13px;
   color: var(--ink-3);
 }
+
+/* 状态面板 */
 .panel {
   background: var(--surface);
   border: 1px solid var(--card-border);
@@ -254,7 +247,7 @@ watch(
   margin: 0 0 16px;
 }
 
-/* 卡片墙：最小 180px，宽了就多排几张，不用写媒体查询 */
+/* 卡片墙：自适应网格，最小 180px */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -270,14 +263,10 @@ watch(
     border-color 0.18s,
     box-shadow 0.22s,
     transform 0.22s;
-  /* 常态不投阴影：一面墙 12 张卡，条条都浮会显得脏。
-     你截图里喜欢的那种"浮起"，本来就是悬停状态 */
+  /* 悬停才浮起 */
   box-shadow: none;
 }
-/* 悬停时浮起来一点：卡片可点，要给反馈 */
 .card:hover {
-  /* 日期卡片也是可点的，悬停同样用深蓝边框，
-     和事件/计划页保持一致的手感 */
   border-color: var(--card-border-hover);
   box-shadow: var(--shadow-hover);
   transform: translateY(var(--raise));
@@ -296,9 +285,10 @@ watch(
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
-  /* 等宽数字：几个日期并排时位数对齐，不会"11 比 9 宽" */
+  /* 等宽数字，日期对齐 */
   font-variant-numeric: tabular-nums;
 }
+/* 今天小标 */
 .pill {
   font-size: 11px;
   color: var(--ink);
@@ -306,15 +296,19 @@ watch(
   border-radius: 999px;
   padding: 1px 8px;
 }
+/* 条数 + 首末时间 */
 .card-meta {
   font-size: 12px;
   color: var(--ink-3);
   margin: 6px 0 10px;
 }
+/* 删除按钮靠右 */
 .card-foot {
   display: flex;
   justify-content: flex-end;
 }
+
+/* 分页 */
 .pager {
   display: flex;
   justify-content: center;

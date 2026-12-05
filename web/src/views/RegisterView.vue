@@ -1,7 +1,7 @@
-<!-- 注册 -->
+<!-- 注册页：注册新账号 -->
 <template>
   <div class="auth-wrap"><!-- 整页背景 -->
-    <!-- 小星星 + 大空心星：和登录页同一套 -->
+    <!-- 星星装饰 -->
     <div class="stars" aria-hidden="true">
       <span
         v-for="(s, i) in stars"
@@ -16,7 +16,7 @@
           animationDuration: s.duration + 's',
         }"
       ></span>
-      <!-- 大空心星：数量少、位置手选，才像设计过的 -->
+      <!-- 大空心星 -->
       <svg
         v-for="(s, i) in bigStars"
         :key="'big' + i"
@@ -42,7 +42,7 @@
       </svg>
     </div>
 
-    <!-- 左右两栏的大盒子 -->
+    <!-- 左右两栏 -->
     <div class="table">
       <!-- 左：欢迎区 -->
       <div class="auth-wel">
@@ -83,7 +83,7 @@
             </el-input>
           </el-form-item>
           <el-form-item label="密码">
-            <!-- 输入内容为原点，显示“眼睛”图标，按回车直接提交 -->
+            <!-- 密码：小眼睛 + 回车提交 -->
             <el-input
               v-model="form.password"
               type="password"
@@ -119,8 +119,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 
-// ── 只是装饰数据，和登录页各算各的（每次进页面位置都不同） ──
-// 只在组件创建时算一次；写在模板里会导致每次重渲染星星都乱跳
+// 星星装饰数据
 const stars = Array.from({ length: 24 }, () => ({
   x: Math.random() * 100,
   y: Math.random() * 100,
@@ -140,24 +139,24 @@ const bigStars = [
 
 const router = useRouter()
 const auth = useAuthStore()
-// 创建响应式对象
+// 表单数据
 const form = reactive({email: '',password: '',nickname: ''})
 const submitting = ref(false)
 
 async function onSubmit(){
   if(submitting.value) return
-  // 上锁
+  // 防止重复提交
   submitting.value = true
   try {
     await auth.register(form)
-    // 弹出绿色成功提示
+    // 成功提示
     ElMessage.success('注册成功')
-    // 跳转首页（replace不会留下历史记录，后退回不到注册页，push会留下历史记录）
+    // 跳首页，不留历史
     router.replace('/')
   } catch{
-    // 拦截器已经弹过错误提示，这里不用重复处理
+    // 错误已由拦截器提示
   } finally {
-    // 解锁
+    // 解除提交锁
     submitting.value = false
   }
 }
@@ -170,22 +169,22 @@ async function onSubmit(){
   /* 居中 */
   display:grid;
   place-items: center;
-  /* 无彩色底：和登录页一致，米色纸 + 灰度星星 */
+  /* 米色纸底 */
   background: var(--bg-page);
-  position: relative;   /* ★ 星星以它为定位基准 */
-  overflow: hidden;     /* ★ 星星不会溢出到页面外 */
+  position: relative;   /* 星星定位基准 */
+  overflow: hidden;     /* 星星不溢出 */
 }
 
-/* ── 星星层（和登录页一致） ── */
+/* 星星层 */
 .stars {
   position: absolute;
   inset: 0;
-  pointer-events: none;   /* ★ 不挡住输入框和按钮 */
+  pointer-events: none;   /* 不挡点击 */
   z-index: 0;
 }
 .star {
   position: absolute;
-  /* 深灰半透明：淡黄星在米色纸上完全看不见 */
+  /* 深灰半透明 */
   background: rgba(50, 50, 50, 0.22);
   clip-path: polygon(
     50% 0%,   61% 35%,  98% 35%,  68% 57%,  79% 91%,
@@ -195,7 +194,7 @@ async function onSubmit(){
   will-change: opacity, transform;
 }
 .star:nth-child(3n) {
-  /* 每三颗稍深一点，疏密不齐才像夜空 */
+  /* 每三颗稍深 */
   background: rgba(50, 50, 50, 0.34);
 }
 @keyframes twinkle {
@@ -204,7 +203,7 @@ async function onSubmit(){
 }
 .star-outline {
   position: absolute;
-  /* 深灰细线，像钢笔画在纸上 */
+  /* 深灰细线 */
   color: rgba(50, 50, 50, 0.55);
   opacity: 0.5;
   pointer-events: none;
@@ -217,25 +216,25 @@ async function onSubmit(){
   50%      { opacity: 0.95; transform: rotate(9deg) scale(1.06); }
 }
 
-/* ── 大盒子：注册页多一个字段，所以高度比登录页高一点 ── */
+/* 大盒子 */
 .table{
   display: flex;
   min-height: 470px;
-  /* 米色纸：和登录页同一张卡 */
+  /* 米色卡片 */
   background: var(--beige);
   border-radius: 14px;
   box-shadow: 0 2px 6px rgba(50, 50, 50, 0.06), 0 24px 48px rgba(50, 50, 50, 0.12);
   position: relative;
-  z-index: 1;           /* ★ 盖住星星层 */
+  z-index: 1;           /* 盖住星星 */
 }
 
-/* ── 左：欢迎区 ── */
+/* 欢迎区 */
 .auth-wel{
   width: 360px;
   padding: 45px;
   position: relative;
 }
-/* 中间那条竖线：伪元素画，阴影只从线本身发出 */
+/* 中间竖线 */
 .auth-wel::after {
   content: '';
   position: absolute;
@@ -279,7 +278,7 @@ async function onSubmit(){
   color: var(--ink);
 }
 
-/* ── 右：表单区 ── */
+/* 表单区 */
 .auth-card {
   width: 360px;
   padding: 32px;
@@ -292,10 +291,7 @@ async function onSubmit(){
   text-align: center;
 }
 
-/* ── 输入框：米色细边 + 柔和外阴影 ──
-   Element Plus 的"边框"其实是 __wrapper 上的 inset box-shadow，
-   改 border 无效；三个状态各由一个变量控制，
-   且变量必须写在 .el-input 自己身上（它内部重新声明了同名变量）。 */
+/* 输入框边框与阴影 */
 .auth-card :deep(.el-input) {
   --el-input-border-color: #cbbdb4;
   --el-input-hover-border-color: #a99f97;
@@ -303,7 +299,7 @@ async function onSubmit(){
   --el-input-border-radius: 8px;
   --el-input-bg-color: var(--surface);
 
-  /* 外阴影挂在 .el-input 上：EP 在 hover/focus 时会整条重写 __wrapper 的 box-shadow */
+  /* 外阴影挂在外层 */
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(50, 50, 50, 0.06);
   transition: box-shadow 0.2s ease;
@@ -312,7 +308,7 @@ async function onSubmit(){
   box-shadow: 0 4px 14px rgba(50, 50, 50, 0.12);
 }
 
-/* ── 自己写的清空按钮：纯 ×，有内容就显示 ── */
+/* 清空按钮 */
 .clear-x {
   display: inline-flex;
   align-items: center;
@@ -330,7 +326,7 @@ async function onSubmit(){
   color: var(--ink);
 }
 
-/* ── 按钮配色：深灰实底 + 米白字 ── */
+/* 主按钮配色 */
 .auth-card :deep(.el-button--primary) {
   --el-button-bg-color: var(--ink);
   --el-button-border-color: var(--ink);

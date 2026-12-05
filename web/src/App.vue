@@ -1,3 +1,4 @@
+<!-- 根组件：渲染路由出口 -->
 <template>
   <router-view />
 </template>

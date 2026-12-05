@@ -1,3 +1,4 @@
+<!-- 回顾页：按月或按年回看记录 -->
 <template>
   <section class="review">
     <header class="head">
@@ -9,8 +10,7 @@
         <el-button size="small" @click="shiftMonth(-1)">←</el-button>
         <span class="ym">{{ isYear ? `${year} 年` : monthLabel }}</span>
         <el-button size="small" @click="shiftMonth(1)">→</el-button>
-        <!-- 月 / 年 切换：同一页的两种尺度，不做成两个入口。
-             侧栏已经有「本月拾光」一个入口，再开一个只会多一条导航 -->
+        <!-- 月 / 年 切换 -->
         <div class="seg">
           <button type="button" :class="{ on: !isYear }" @click="setView('month')">月</button>
           <button type="button" :class="{ on: isYear }" @click="setView('year')">年</button>
@@ -23,10 +23,9 @@
 
     <div v-else-if="loading" class="loading">正在统计…</div>
 
-    <!-- ── 年视图：12 个月的高低 + 两句话。
-         不做按天列表，也不做标签条 —— 一年放到"天"这个尺度上就没有形状了 -->
+    <!-- 年视图：12 个月柱状图 -->
     <template v-else-if="isYear && yearData">
-      <!-- 引子：和下面四个数字是同一句话，它只是把话头说出来 -->
+      <!-- 引子 -->
       <p class="lead">这一年，你——</p>
 
       <div class="stats">
@@ -85,13 +84,10 @@
     </template>
 
     <template v-else-if="review">
-      <!-- 引子：这一行是话头，下面四个数字是句子的后半截。
-           做成大字而不是小标题，是因为它不该被当成"分区标题"读，
-           而是该被当成一句正在说出口的话 -->
+      <!-- 引子 -->
       <p class="lead">这一个月，你——</p>
 
-      <!-- 四个数字：直接排在纸上，不套卡片。
-           它们是一句话拆开说的四段，套四个卡反而把一句话切碎了 -->
+      <!-- 四个统计数字 -->
       <div class="stats">
         <div class="stat">
           <span class="s-label">记录</span>
@@ -112,7 +108,7 @@
       </div>
 
       <div class="grid">
-        <!-- 热力：一格一天，颜色越深记录越多 -->
+        <!-- 记录热力图 -->
         <div class="card">
           <div class="card-head">
             <span class="card-title">记录热力</span>
@@ -140,8 +136,7 @@
           </div>
         </div>
 
-        <!-- 右列两张卡：上面是"这个月在做什么"的分布，下面是推进了哪些计划。
-             两张卡平分右列高度，和左边的热力卡底部齐平 -->
+        <!-- 右列：标签分布 + 计划进展 -->
         <div class="rcol">
           <div class="card">
             <div class="card-head">
@@ -149,9 +144,7 @@
               <span class="card-hint">按标签</span>
             </div>
 
-            <!-- 每个标签都占一行，没记录的显示 0：
-                 维度是固定的，某个月空白不该让这一行"消失"，
-                 否则两个月对比时行数不一样 -->
+            <!-- 每个标签占一行 -->
             <ul class="bars">
               <li v-for="t in review.tags" :key="t.tag">
                 <span class="b-name">{{ t.tag }}</span>
@@ -166,8 +159,7 @@
             </ul>
           </div>
 
-          <!-- 计划进展：只列"本月真的被打过勾"的计划。
-               卡片高度由右列平分，条目多时只让列表在卡内滚动 -->
+          <!-- 计划进展：本月勾过的计划 -->
           <div class="card">
             <div class="card-head">
               <span class="card-title">这个月的计划进展</span>
@@ -195,8 +187,7 @@
         </div>
       </div>
 
-      <!-- 按天回看：只给标题，正文留在事件页。
-           回顾要的是"我做过什么"，不是"把每件事再读一遍" -->
+      <!-- 按天回看：只列标题 -->
       <div class="card">
         <div class="card-head">
           <span class="card-title">按天回看</span>
@@ -218,8 +209,7 @@
                   <span class="d-title">{{ it.title }}</span>
                   <span class="d-mood">{{ moodFace(it.mood) }}</span>
                 </router-link>
-                <!-- 重要日子：菱形 + 加粗 + 小标。不跳事件详情（它不是记录），
-                     点了去日历，那才是它真正的家 -->
+                <!-- 重要日子：菱形标记，点击去日历 -->
                 <router-link v-else class="d-item d-item-mile" to="/calendar" title="去日历看这天">
                   <span class="mile-dia" />
                   <span class="d-title">{{ it.title }}</span>
@@ -260,7 +250,7 @@ function pad(n: number) {
   return String(n).padStart(2, '0')
 }
 
-// 当前看的是哪个月：地址里的参数优先，没有就用本月
+// 当前月份
 const month = computed(() => {
   const p = route.params.month
   if (typeof p === 'string' && /^\d{4}-\d{2}$/.test(p)) return p
@@ -281,36 +271,33 @@ const monthLabel = computed(() => {
 const summary = computed(() => {
   const r = review.value
   if (!r) return '正在统计…'
-  // 口径改成"有内容"：重要日子也算。否则会出现
-  // "列表里有 12 天、上面写 11 天"的割裂感
+  // 有内容的天数
   if (r.activeDays === 0) return '这个月还没有记录'
   return `写下 ${r.eventCount} 条记录，${r.activeDays} 天有内容`
 })
 
-// 完成率用条目口径：分母是本月的日程条目总数。
-// total 为 0 时给 0 而不是 NaN
+// 日程完成率
 const percent = computed(() => {
   const s = review.value?.schedule
   if (!s || s.total === 0) return 0
   return Math.round((s.done / s.total) * 100)
 })
 
-// 进度条分母是"全部步骤"，不是本月的勾选数 ——
-// 这一条要回答"这个计划推进到哪了"，不是"这个月做了几步"
+// 计划总进度
 function planPercent(p: ReviewPlan): number {
   return p.stepTotal > 0 ? Math.round((p.doneTotal / p.stepTotal) * 100) : 0
 }
 
-// '2026-12-04' → '12/04'：卡片里只够放这么长，年份在这一页没有意义
+// 日期格式化为 12/04
 function shortDay(d: string): string {
   return d.slice(5).replace('-', '/')
 }
 
-// 热力格子：前面按"周一为一周第一天"补空格，和日历页同一套算法
+// 热力格子，周一起头
 const heatCells = computed(() => {
   const [y, m] = month.value.split('-').map(Number)
   const first = new Date(y!, m! - 1, 1)
-  // getDay()：0 是周日。转成 0 = 周一
+  // 转成周一起头
   const offset = (first.getDay() + 6) % 7
   const daysInMonth = new Date(y!, m!, 0).getDate()
 
@@ -329,15 +316,13 @@ function level(count: number): number {
   return 3
 }
 
-// 条形按最大值等比缩放，最大值那条占满整行
+// 条形按最大值缩放
 const maxTag = computed(() => Math.max(1, ...(review.value?.tags.map((t) => t.count) ?? [0])))
 function barWidth(count: number) {
   return `${Math.round((count / maxTag.value) * 100)}%`
 }
 
-// ── 月 / 年 两种尺度
-// 放在同一个页面里切换，而不是新开一个路由页：
-// 用户想看的是"我的记录"，月还是年只是镜头远近
+// 月 / 年两种尺度
 const view = ref<'month' | 'year'>(route.query.view === 'year' ? 'year' : 'month')
 const isYear = computed(() => view.value === 'year')
 const year = computed(() => month.value.slice(0, 4))
@@ -346,7 +331,7 @@ const yearData = ref<YearResult | null>(null)
 function setView(v: 'month' | 'year') {
   if (view.value === v) return
   view.value = v
-  // 记住镜头，刷新和分享链接都还停在"年"
+  // 把视图写进地址栏
   router.replace({ query: { ...route.query, view: v === 'year' ? 'year' : undefined } })
   load()
 }
@@ -358,8 +343,7 @@ const yearSummary = computed(() => {
   return `这一年写下 ${y.eventCount} 条记录，${y.activeDays} 天有内容`
 })
 
-// 柱子的高度按"当年最多的那个月"归一化。
-// 用绝对条数除以固定值的话，记录少的一年会全是贴地的短柱
+// 柱子高度按月最大值归一化
 const maxMonthCount = computed(() =>
   Math.max(1, ...(yearData.value?.months.map((m) => m.eventCount) ?? [0])),
 )
@@ -374,8 +358,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    // 两种尺度共用一个 loading / error：它们是"同一页的两种看法"，
-    // 分别维护两套状态只会让出错时不知道该显示谁
+    // 两种尺度共用一个加载状态
     if (isYear.value) {
       yearData.value = await getYearReview(year.value)
     } else {
@@ -391,12 +374,10 @@ async function load() {
   }
 }
 
-// 换月：改地址栏而不是只改本地变量。
-// 这样刷新、分享链接、浏览器后退都能回到同一个月
+// 换月改地址栏
 function shiftMonth(delta: number) {
   const [y, m] = month.value.split('-').map(Number)
-  // 年视图下箭头翻的是年：保留当前月份，只动年份，
-  // 这样从"年"切回"月"时还停在同一个月份
+  // 年视图下箭头翻年
   if (isYear.value) {
     router.push({
       name: 'review',
@@ -409,16 +390,13 @@ function shiftMonth(delta: number) {
   router.push({ name: 'review', params: { month: `${d.getFullYear()}-${pad(d.getMonth() + 1)}` } })
 }
 
-// 参数变了就重新拉。immediate 让首屏也走同一条路
+// 参数变化时重新加载
 watch(month, load, { immediate: true })
 
 </script>
 
 <style scoped>
-/* 整页往里收：这一页信息密（两张并排卡 + 一条通栏列表），
-   紧贴侧栏和窗口边缘会显得闷。外层 .content 已有 24px，
-   这里再补 96px，左右实际留白约 120px —— 内容被"端"在中间，
-   而不是从左边缘一路铺到右边缘 */
+/* 整页左右留白 */
 .review {
   padding: 0 96px;
 }
@@ -426,9 +404,7 @@ watch(month, load, { immediate: true })
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* 一条发丝线把"这是哪个月"和下面的内容分开。
-     用 border 而不是额外插一个 <hr>：线属于标题栏的底边，
-     它会跟着 .review 的左右留白走，不会多出一个会掉出去的块级元素 */
+  /* 页头底边线 */
   padding-bottom: 14px;
   margin-bottom: 20px;
   border-bottom: 1px solid var(--hairline);
@@ -456,8 +432,7 @@ watch(month, load, { immediate: true })
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-/* 回日历：待在右侧按钮组里不动，只给它套一层卡片。
-   高度 26 靠近 el-button small（24），并排时不会一高一低 */
+/* 回日历按钮 */
 .back {
   display: inline-flex;
   align-items: center;
@@ -465,8 +440,7 @@ watch(month, load, { immediate: true })
   padding: 0 11px;
   margin-left: 6px;
   border-radius: 7px;
-  /* 比日历页那张再深一档：它在按钮组里，周围是白底按钮，
-     太浅就会被旁边的「回到本月」吃掉 */
+  /* 底色比日历页深一档 */
   background: #efdcd2;
   border: 1px solid #dcc3b6;
   font-size: 12px;
@@ -484,9 +458,7 @@ watch(month, load, { immediate: true })
   text-decoration: none;
 }
 
-/* ── 月 / 年 切换 ── */
-/* 两段胶囊：不是两个按钮，因为它表达的是"当前在哪一档"，
-   按钮会让人以为点下去会执行什么 */
+/* 月 / 年切换 */
 .seg {
   display: flex;
   gap: 2px;
@@ -512,9 +484,7 @@ watch(month, load, { immediate: true })
   font-weight: 500;
 }
 
-/* ── 年度柱状 ── */
-/* 12 根柱等宽，高度按"当年最多的那个月"归一化。
-   柱底贴齐基线，方便一眼比高低 */
+/* 年度柱状图 */
 .ychart {
   display: flex;
   align-items: flex-end;
@@ -544,8 +514,7 @@ watch(month, load, { immediate: true })
   background: var(--beige);
   transition: height 0.3s ease;
 }
-/* 最高的那个月用陶土红：整张图只有这一根有颜色，
-   视线自然落到"哪个月写得最多" */
+/* 最高月用陶土红 */
 .ybar.top {
   background: #a65a4a;
 }
@@ -568,14 +537,10 @@ watch(month, load, { immediate: true })
   color: var(--ink-2);
 }
 
-/* ── 引子 ── */
-/* "这一个月，你——" 和下面四个数字连起来才是一句话，
-   所以这里不套卡片、不加分隔线，只让它作为一句话的开头站住。
-   字号 26px：和页面标题同级 —— 它是一整屏的开场白，
-   压得比标题小，读起来就变成"分区小标题"了 */
+/* 引子 */
 .lead {
   margin: 0;
-  /* 与 .stats 同一个左起点，两行左边缘才成一条直线 */
+  /* 与统计同起点 */
   padding-left: 24px;
   font-size: 26px;
   font-weight: 600;
@@ -584,28 +549,26 @@ watch(month, load, { immediate: true })
   color: var(--ink);
 }
 
-/* ── 四个数字 ── */
+/* 四个数字 */
 .stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0;
-  /* 整行往里让 24px：第一格的数字不再贴着页边，
-     和下面卡片的左边缘形成一条不那么死板的斜线 */
+  /* 整行右侧留白 */
   padding-left: 24px;
-  /* 上 10 / 下 32：这一行是"一个月的一句话"，
-     上下都要留出气口，别和标题、卡片黏在一起 */
+  /* 上下留白 */
   margin: 10px 0 32px;
 }
 .stat {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* 发丝线后面的文字再多让一点，四格读数不会紧贴分隔线 */
+  /* 与分隔线留距离 */
   padding: 8px 0 8px 32px;
-  /* 用左边一条发丝线分隔，比四张卡片轻得多 */
+  /* 左侧发丝线分隔 */
   border-left: 1px solid var(--hairline);
 }
-/* 第一个不要左边线：它左边是页面边缘，不是另一个数字 */
+/* 第一个不要左边线 */
 .stat:first-child {
   border-left: none;
   padding-left: 0;
@@ -629,72 +592,59 @@ watch(month, load, { immediate: true })
   margin-left: 4px;
 }
 
-/* ── 两张卡并排 ── */
+/* 两张卡并排 */
 .grid {
   display: grid;
-  /* 左列 1.1：热力格子是 aspect-ratio: 1，列一窄格子跟着变小，
-     整张热力卡的高度自然降下来 */
+  /* 左列稍宽 */
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 20px;
-  /* 两列等高：右列两张卡靠 flex 吃掉剩余高度，和热力卡底部齐平 */
+  /* 两列等高 */
   align-items: stretch;
 }
-/* 右列：两张卡堆叠，间距和主 grid 一致 */
+/* 右列卡片堆叠 */
 .rcol {
   display: flex;
   flex-direction: column;
   gap: 20px;
   min-width: 0;
-  /* ★ min-height: 0 是卡内滚动能生效的前提：
-     flex 子项默认 min-height: auto（不能小于内容高度），
-     不归零的话计划列表会把卡片撑高，滚动就永远不触发 */
+  /* 卡内滚动的前提 */
   min-height: 0;
 }
-/* 两张卡平分右列高度：内容少也撑满，不会缩成两张薄片 */
+/* 两张卡平分高度 */
 .rcol > .card {
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
-/* 标题下的留白收一档：14 → 8。
-   右列这两张卡本来就被热力卡的高度框着，标题下再空 14px，
-   四行内容就更往下坠，最后一行容易贴边 */
+/* 标题下留白收窄 */
 .rcol .card-head {
   margin-bottom: 8px;
 }
-/* 标签行靠上排，不铺满。
-   之前用 space-evenly 是想"卡被拉高时内容别堆在顶部"，
-   但右列高度是热力卡定的：热力一收窄，卡片分到的高度就不够，
-   四行被均铺到贴底，最后一行直接顶出卡片边界。
-   现在让它按内容高度从顶部排，多出来的空间留在卡片下方 */
+/* 标签行靠上排 */
 .rcol .bars {
   flex: 0 1 auto;
   justify-content: flex-start;
-  /* 行距从 14 收到 12：四行合计再省 6px，给矮卡多留一点余量 */
+  /* 行距收窄 */
   gap: 12px;
 }
-/* 计划列表：卡高由右列平分决定，条目多时只让列表自己滚 */
+/* 计划列表卡内滚动 */
 .rcol .plan-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* ★ 必须显式关掉横向：.plan-row 用了 margin: 0 -8px 让 hover 底色铺出去，
-     宽度比容器大 16px；而 CSS 规定"一个方向 auto、另一个 visible 时，
-     visible 会被算成 auto"，纵向一开、横向也跟着冒出来，
-     卡底就多一根拖不动的空滑块 */
+  /* 关掉横向滚动 */
   overflow-x: hidden;
-  /* 滚动条出现时不要让内容往左跳 */
+  /* 滚动条留位 */
   padding-right: 4px;
 }
-/* 空状态在卡里垂直居中 */
+/* 空态居中 */
 .rcol .card > .none {
   margin: auto 0;
 }
 
-/* ── 细滚动条 ── */
-/* 系统的 15px 灰条在卡片里比边框还抢眼，统一压到 6px */
+/* 细滚动条 */
 .scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: rgba(120, 92, 76, 0.3) transparent;
@@ -742,18 +692,13 @@ watch(month, load, { immediate: true })
   color: var(--ink-3);
 }
 
-/* ── 热力 ── */
-/* 8 列：第一列是星期标签，后七列是周一到周日。
-   用 column-gap 稍大一点，格子之间要能数得清 */
+/* 热力图 8 列 */
 .heat {
   display: grid;
   grid-template-columns: 16px repeat(7, 1fr);
   gap: 6px;
   align-items: center;
-  /* 热力区整体收窄一档。
-     格子是 aspect-ratio: 1，宽度一收、高度跟着降，
-     整张卡连带右边两列一起变矮 —— 满宽时格子边长约 55，
-     六行就近 400 高，比右列两张卡加起来还高，页面被它一个人撑长 */
+  /* 热力区收窄 */
   max-width: 380px;
 }
 .wd {
@@ -762,7 +707,7 @@ watch(month, load, { immediate: true })
   text-align: center;
 }
 .cell {
-  /* 用 aspect-ratio 而不是固定高度：卡宽变化时格子跟着变成正方形 */
+  /* 格子保持正方形 */
   aspect-ratio: 1;
   border-radius: 3px;
   display: block;
@@ -770,8 +715,7 @@ watch(month, load, { immediate: true })
 .blank {
   background: transparent;
 }
-/* 四档：0 条是浅米，3 条以上是深灰。
-   不用陶土红 —— 热力图表达的是"密度"，不是"出问题" */
+/* 四档深浅 */
 .lv0 {
   background: #f1ebe6;
 }
@@ -792,8 +736,7 @@ watch(month, load, { immediate: true })
   margin-top: 14px;
   font-size: 11px;
   color: var(--ink-3);
-  /* 和 .heat 同一个宽度：图例的右端要落在格子的右边缘上，
-     不然会贴着卡片右边，和上面的格子对不齐 */
+  /* 与热力图同宽 */
   max-width: 380px;
 }
 .legend .cell {
@@ -802,7 +745,7 @@ watch(month, load, { immediate: true })
   aspect-ratio: auto;
 }
 
-/* ── 标签条形 ── */
+/* 标签条形 */
 .bars {
   list-style: none;
   margin: 0;
@@ -840,7 +783,7 @@ watch(month, load, { immediate: true })
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 计划进展 ── */
+/* 计划进展 */
 .plan-list {
   list-style: none;
   margin: 0;
@@ -853,8 +796,7 @@ watch(month, load, { immediate: true })
   display: flex;
   flex-direction: column;
   gap: 5px;
-  /* 负 margin + 同等内边距：hover 底色能横向铺出去，
-     但文字仍然和上面的标签名对齐 */
+  /* 悬停底色铺出去 */
   padding: 6px 8px;
   margin: 0 -8px;
   border-radius: 8px;
@@ -888,8 +830,7 @@ watch(month, load, { immediate: true })
   align-items: center;
   gap: 8px;
 }
-/* 4px 高：比标签条那根 10px 细一档，
-   因为这里有很多根，粗了会变成一片色块 */
+/* 进度条细一档 */
 .plan-track {
   flex: 1;
   height: 4px;
@@ -911,7 +852,7 @@ watch(month, load, { immediate: true })
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 按天回看 ── */
+/* 按天回看 */
 .days {
   list-style: none;
   margin: 0;
@@ -957,8 +898,7 @@ watch(month, load, { immediate: true })
   border-radius: 50%;
   flex-shrink: 0;
 }
-/* 重要日子的记号：菱形，而不是事件的圆点。
-   同一个列表里两种记号的形状不同，扫一眼就能分开"节点"和"记录" */
+/* 重要日子菱形标记 */
 .mile-dia {
   width: 7px;
   height: 7px;
@@ -970,7 +910,7 @@ watch(month, load, { immediate: true })
 .d-item-mile .d-title {
   font-weight: 600;
 }
-/* 小标签跟在标题后面：只有重要日子有，位置和情绪的颜文字一致 */
+/* 重要日子小标签 */
 .mile-tag {
   flex-shrink: 0;
   padding: 1px 7px;
@@ -982,7 +922,7 @@ watch(month, load, { immediate: true })
 }
 .d-title {
   font-size: 14px;
-  /* 长标题一行截断：回顾页是"扫一眼"的地方，不是读全文的地方 */
+  /* 长标题单行截断 */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1013,8 +953,7 @@ watch(month, load, { immediate: true })
   text-decoration: underline;
 }
 
-/* 中屏（1001~1280）：72px 会把两列卡压得太窄，
-   退到 56px —— 仍比原来的 36 往里收了一档，但不至于挤 */
+/* 中屏留白收窄 */
 @media (max-width: 1280px) and (min-width: 1001px) {
   .review {
     padding: 0 76px;
@@ -1022,7 +961,7 @@ watch(month, load, { immediate: true })
 }
 
 @media (max-width: 1000px) {
-  /* 窄屏本来就没什么横向空间，36px 的补白全撤 */
+  /* 窄屏撤掉留白 */
   .review {
     padding: 0;
   }
@@ -1033,7 +972,7 @@ watch(month, load, { immediate: true })
     grid-template-columns: repeat(2, 1fr);
     row-gap: 14px;
   }
-  /* 两列布局时第二行第一个也贴在左边缘，不该有线 */
+  /* 第二行首个不要左边线 */
   .stat:nth-child(3) {
     border-left: none;
     padding-left: 0;

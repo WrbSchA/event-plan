@@ -1,13 +1,11 @@
-// ── 月份工具：回顾页和侧边栏小结共用
-//
-// 两处都用"字符串切 + 手算进位"，不 new Date：
-// 这个项目踩过三次时区的坑，凡是"某年某月"的边界，一律用字符串算。
+// 月份区间与日期字符串工具
 
+// 两位数补零
 export function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-// '2026-12' → ['2026-12-01', '2027-01-01')
+// 返回某月的起止日期
 export function monthRange(month: string): [string, string] {
   const [y, m] = month.split('-').map(Number)
   const start = `${y}-${pad(m!)}-01`
@@ -15,11 +13,12 @@ export function monthRange(month: string): [string, string] {
   return [start, next]
 }
 
-// 拼 UTC 零点再解析，避免负时区退一天
+// 字符串日期转 UTC 时间
 export function toDbDate(s: string): Date {
   return new Date(`${s}T00:00:00.000Z`)
 }
 
+// 日期转 YYYY-MM-DD
 export function toDateString(d: Date): string {
   return d.toISOString().slice(0, 10)
 }

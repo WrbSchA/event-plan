@@ -1,3 +1,4 @@
+// 账号与登录接口
 import { http } from './client'
 
 export interface User {
@@ -22,15 +23,17 @@ export interface PasswordInput {
   newPassword: string
 }
 
-// 函数(T 标的是 { user: User })
-// 导出 常量 函数名=(参数)=>请求<返回 Promise<{ user: User }>>(路径+请求体（body）)
+// 获取当前用户
 export const fetchMe = () => http.get<{ user: User }>('/auth/me')
+// 登录
 export const login = (body: LoginInput) => http.post<{ user: User }>('/auth/login', body)
+// 注册
 export const register = (body: RegisterInput) => http.post<{ user: User }>('/auth/register', body)
+// 退出登录
 export const logout = () => http.post<void>('/auth/logout')
-//改资料,返回 { user }，和登录/注册同构，方便 store 一行替换
+// 修改个人资料
 export const updateProfile = (body: UpdateProfileInput) =>
   http.patch<{ user: User }>('/auth/me', body)
-//改密码，后端只回 { ok: true }，没有业务数据要带回前端
+// 修改密码
 export const changePassword = (body: PasswordInput) =>
   http.patch<{ ok: true }>('/auth/password', body)

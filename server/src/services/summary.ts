@@ -1,15 +1,8 @@
+// 侧边栏本月小结
 import { prisma } from '../lib/prisma'
 import { monthRange, toDbDate } from '../lib/month'
 
-// ── 侧边栏的「本月拾光」小结
-//
-// 为什么单独一个接口，而不是复用 /api/review：
-//   回顾页那个接口要算热力图、按天分组、标签分布，顺手查了六七张表；
-//   侧边栏是常驻组件，每次进站都要它，没必要为了两个数字拖一堆数据。
-//
-// 两个数字的口径：
-//   事件记录 = 本月发生的记录条数（和回顾页 eventCount 同一个 where）
-//   本月推进 = 本月被打勾的计划步骤数（靠 plan_steps.done_at，只到天）
+// 只查事件数与步骤数
 
 export type SummaryResult = {
   month: string
@@ -17,6 +10,7 @@ export type SummaryResult = {
   stepCount: number
 }
 
+// 取本月小结
 export async function getSummary(userId: number, month: string): Promise<SummaryResult> {
   const [start, next] = monthRange(month)
   const from = toDbDate(start)

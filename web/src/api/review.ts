@@ -1,21 +1,22 @@
+// 回顾接口
 import { http } from './client'
 
-// 一条记录的摘要（回顾页只显示标题，不显示正文）
+// 一条记录的摘要
 export interface ReviewDayItem {
   id: number
   title: string
   tag: string
   mood: string
-  // 这一行是记录还是重要日子：重要日子用菱形 + 陶土色，且不显示心情
+  // 记录或重要日子
   kind: 'event' | 'milestone'
 }
 
 export interface ReviewDay {
-  date: string // 'YYYY-MM-DD'
+  date: string // 日期
   items: ReviewDayItem[]
 }
 
-// 本月有步骤被勾过的计划
+// 本月有进展的计划
 export interface ReviewPlan {
   id: number
   title: string
@@ -23,28 +24,29 @@ export interface ReviewPlan {
   doneThisMonth: number
   stepTotal: number
   doneTotal: number
-  lastDoneAt: string // 'YYYY-MM-DD'
+  lastDoneAt: string // 最近完成
 }
 
 export interface ReviewResult {
-  month: string // 'YYYY-MM'
+  month: string // 月份
   eventCount: number
   activeDays: number
   schedule: { done: number; total: number }
   weatherDays: number
   tags: { tag: string; count: number }[]
   plans: ReviewPlan[]
-  // 'YYYY-MM-DD' → 当天记录条数，给热力图用
+  // 每天记录条数
   heat: Record<string, number>
   days: ReviewDay[]
 }
 
+// 取月度回顾
 export const getReview = (month: string) =>
   http.get<ReviewResult>('/review', { params: { month } })
 
-// ── 年度回顾
+// 年度回顾
 export interface YearMonthPoint {
-  month: string // '2026-01'
+  month: string // 月份
   eventCount: number
   stepCount: number
 }
@@ -60,5 +62,6 @@ export interface YearResult {
   topDay: { date: string; count: number } | null
 }
 
+// 取年度回顾
 export const getYearReview = (year: string) =>
   http.get<YearResult>('/review/year', { params: { year } })

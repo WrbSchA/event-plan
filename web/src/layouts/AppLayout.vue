@@ -1,4 +1,4 @@
-<!-- 布局组件，登录后所有页面共用的外壳 -->
+<!-- 全站布局：侧边栏 + 顶栏外壳 -->
 <template>
   <div class="layout">
     <aside class="sidebar">
@@ -7,12 +7,7 @@
       </div>
       <div class="brand">event-planner<hr></div>
       <nav>
-        <!-- ★ 为什么不用 active-class / exact-active-class？
-             它们比的是"路由记录是否相同"，不是"URL 前缀是否相同"。
-             /events 和 /events/:id 在路由表里是两条**平级**记录，
-             所以停在 /events/101 时，to="/events" 这个链接的 isActive 是 false，
-             结果就是详情页上侧边栏一个都不亮。
-             改用 meta.menu 判断：详情页和列表页的 menu 都是 'events'，自然一起亮。 -->
+        <!-- 主菜单，按 meta.menu 高亮 -->
         <router-link class="nav-item" to="/" :class="{ 'is-on': activeMenu === 'home' }">
           今天
         </router-link>
@@ -27,9 +22,7 @@
         </router-link>
       </nav>
 
-      <!-- 本月拾光：填住侧边栏中段那片空白，同时是回顾页的第二个入口。
-           margin-top: auto 把它和设置一起推到底部，
-           上面留白就成了"主导航结束了"的信号，而不是"内容没了" -->
+      <!-- 本月拾光：回顾入口 -->
       <router-link class="month-card" :to="`/review/${monthKey}`">
         <span class="mc-head">
           <span class="mc-title">本月拾光</span>
@@ -73,18 +66,16 @@
       <header class="topbar">
         <span class="hint">记录 · 计划 · 回顾</span>
         <div class="user">
-          <!-- 头像 + 昵称整块可点：顶栏最容易被当成"个人入口"的地方，
-               以前只有侧边栏的「设置」能进去，这里点了没反应 -->
+          <!-- 头像和昵称，进设置 -->
           <router-link class="user-link" to="/settings" title="去设置">
             <span class="avatar">{{ initial }}</span>
             <span class="name">{{ auth.user?.nickname }}</span>
           </router-link>
-          <!-- 退出按钮已移到设置页：顶栏是"看内容"的地方，
-               退出这种低频且有后果的操作不该常驻在最显眼的位置 -->
+          <!-- 退出已移到设置页 -->
         </div>
       </header>
       <main class="content">
-        <!-- 布局复用的实现方式 -->
+        <!-- 页面内容 -->
         <router-view />
       </main>
     </div>
@@ -100,16 +91,14 @@ import { getSummary } from '@/api/summary'
 const route = useRoute()
 const auth = useAuthStore()
 
-// 侧栏的「本月拾光」固定看当前这个月，不跟路由里的月份走 ——
-// 你翻看过去的日历，侧栏还是"本月"
+// 本月，不跟路由月份
 const monthKey = computed(() => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 })
 const monthNum = computed(() => Number(monthKey.value.slice(5)))
 
-// 用 reactive 而不是 ref：模板里写 summary.eventCount 更短，
-// 两个字段也不会出现"一个更新了一个没更新"的中间态
+// 本月小结数据
 const summary = reactive({ eventCount: 0, stepCount: 0 })
 
 onMounted(async () => {
@@ -118,53 +107,42 @@ onMounted(async () => {
     summary.eventCount = r.eventCount
     summary.stepCount = r.stepCount
   } catch {
-    // 侧栏只是入口，接口失败就保持 0，不弹提示打断当前页面
+    // 失败保持 0，不打扰
   }
 })
 
-// 高亮哪个菜单项，完全由路由的 meta.menu 决定
-// route.meta 是各层 meta 合并后的结果：父路由的 requiresAuth 和子路由的 menu 都在里面
-// String(...) 把「没写 menu 的页面」统一成空字符串，避免和 'home' 比较时类型不一致
+// 当前菜单项，取自 meta.menu
 const activeMenu = computed(() => String(route.meta.menu ?? ''))
-// computed计算属性(且值变了自动重算，响应式)，返回用户昵称的首字母，如果没有昵称则返回问号(头像文字)
-// .?可选链，如果左边是null或undefined则不继续往下取属性，返回undefined，不会报错
-// 防止系统读不存在属性崩溃
+// 头像文字：昵称首字母
 const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
-// 名字那里到时候再限制表情包符号等
+// 昵称后续限制表情符号
 </script>
 
 <style scoped>
-/* 横向布局 */
+/* 整体布局 */
 .layout{
-  /* 让侧边栏和主区横向排列 */
-  /* 把元素变成弹性容器横向排列 */
-  /* 一行用flex，表格用grid */
+  /* 侧边栏与主区横向排列 */
   display: flex;
   min-height: 100vh;
-  /* 页面底色：米色提到极亮的"纸" */
+  /* 页面底色 */
   background: var(--bg-page);
 }
 /* 侧边栏 */
 .sidebar{
-  /* 232px：原来 200px 装不下"事件日历 + 计划"这种四字菜单加图标，
-     文字会被挤到换行/省略；232px 刚好留出右侧呼吸空间。
-     改这里只会影响左侧栏宽度，右侧内容区是 flex:1，会自动让出空间 */
+  /* 侧边栏宽度 */
   width: 232px;
   padding: 20px 12px;
-  /* 米色实底：原来是粉蓝渐变，渐变会让"选中态"很难做——
-     背景本身在变色，再叠一个色块就分不清哪个是选中的 */
+  /* 米色底 */
   background: var(--beige);
   border-right: 1px solid rgba(50, 50, 50, 0.08);
-  /* 防止侧边栏被压坏 */
+  /* 不被压缩 */
   flex-shrink:0;
   display: flex;
   flex-direction: column;
-  /* ★ 必须显式给高度：flex 拉伸出来的是 border-box，
-     但底部的卡片靠 margin-top: auto 定位，只有侧栏自己有确定高度，
-     那块"自动留白"才有地方可分 */
+  /* 撑满视口高度 */
   height: 100vh;
   box-sizing: border-box;
-  /* 侧栏自己滚：菜单 + 小结卡 + 设置在矮屏上也不会被裁掉 */
+  /* 侧栏内部滚动 */
   overflow-y: auto;
 }
 .logo h1{
@@ -182,14 +160,12 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   padding: 4px 0 20px;
 }
 .brand hr{
-  /* ① 必写：清掉浏览器默认的立体边框。
-        <hr> 默认不是一条纯色线，而是 border:1px inset 画出来的 3D 效果，
-        不清掉的话你设的 background 只会填在边框内部，看起来又厚又脏 */
+  /* 清掉 hr 默认边框 */
   border: none;
 
-  /* ② 用 height + background 画线，粗细和颜色才能完全控制 */
+  /* 用高度画线 */
   height: 1px;
-  /* ③ 两端淡出：直接一条实线会把"标题区"和"菜单区"切得太硬 */
+  /* 两端淡出 */
   background: linear-gradient(
     to right,
     transparent 0%,
@@ -200,18 +176,16 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   margin: 10px 0 0;
 }
 
-/* ── 本月拾光：侧栏底部的小结卡 ── */
+/* 本月拾光卡片 */
 .month-card {
-  /* 推到底部：上面的导航固定高度，多出来的空白都堆在它之前，
-     于是"留白"变成了主导航结束的信号，而不是内容没加载出来 */
+  /* 推到底部 */
   margin-top: auto;
   margin-bottom: 10px;
   display: flex;
   flex-direction: column;
   padding: 14px 14px 12px;
   border-radius: 12px;
-  /* 半透明底而不是实心白卡：侧栏本身就是米色实底，
-     实心白卡会像"另一层面板浮在上面"，半透明更像写在纸上 */
+  /* 半透明底 */
   background: rgba(252, 250, 248, 0.55);
   text-decoration: none;
   color: var(--ink);
@@ -253,8 +227,7 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   color: var(--ink-3);
   margin-bottom: 10px;
 }
-/* 三行数字：上边一条极淡的分隔线，行高 5px 上下，
-   让"事件记录 / 本月推进 / 查看回顾"读成一张小表 */
+/* 数字行 */
 .mc-row {
   display: flex;
   align-items: center;
@@ -270,37 +243,35 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-/* 入口行用陶土红：整张卡只有这一处颜色，
-   视线落上去就知道哪一行可以点 */
+/* 入口行用陶土红 */
 .mc-go {
   padding-bottom: 0;
   color: var(--danger);
 }
-/* 设置沉到底部：和上面用小节线分开 */
+/* 设置沉到底部 */
 .nav-settings {
   margin-top: 2px;
   padding-top: 14px;
   border-top: 1px solid rgba(50, 50, 50, 0.12);
   border-radius: 0;
 }
-/* 卡片和设置都不许被 flex 压扁：
-   内容一多，浏览器会按比例压缩 flex 子项，卡片会被压成一条 */
+/* 卡片和设置不被压缩 */
 .month-card,
 .nav-settings {
   flex-shrink: 0;
 }
 
 .nav-item {
-  /* 让 <a> 变成块级元素，占满整行（点击区域更大） */
+  /* 块级，占满整行 */
   display: block;
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 500;
   color: var(--ink-2);
-  /* 去掉a的默认下划线 */
+  /* 去掉下划线 */
   text-decoration: none;
-  /* 鼠标变手型 */
+  /* 手型光标 */
   cursor: pointer;
   transition:
     background 0.15s,
@@ -313,43 +284,38 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   color: var(--ink);
   background: rgba(255, 255, 255, 0.45);
 }
-/* 当前选中项样式：深灰实底 + 米白字。
-   整套只有两个颜色，所以"选中"必须靠明度反转来强调，
-   不能像以前那样靠换色相（粉蓝底 + 蓝字） */
+/* 选中项：深灰底米白字 */
 .nav-item.is-on {
   background: var(--ink);
   color: #fcfaf8;
 }
-/* 灰色+禁止光标，视觉效果，真正禁止加事件 */
+/* 禁用态 */
 .nav-item.disabled {
   color: rgba(50, 50, 50, 0.35);
   cursor: not-allowed;
 }
-/* 右侧自适应 */
+/* 主区 */
 .main {
   /* 占满剩余宽度 */
   flex: 1;
-  /* 允许被压榨 */
+  /* 允许收缩 */
   min-width: 0;
   display: flex;
   flex-direction: column;
-  /* ★ 固定成视口高度：让"滚动"发生在 .content 内部，
-     而不是整个页面滚。不写这行的话，首页一长，
-     侧边栏会跟着页面一起滚出屏幕，菜单就没了 */
+  /* 固定视口高度 */
   height: 100vh;
 }
 .topbar {
   /* 固定高度 */
   height: 56px;
   padding: 0 24px;
-  /* 顶栏和页面同色：中间不再有一条彩色横条，
-     "哪一块是顶栏"靠下面那条发丝线表达就够了 */
+  /* 顶栏与页面同色 */
   background: var(--bg-page);
   border-bottom: 1px solid var(--hairline);
   display: flex;
-  /* 内部元素垂直居中 */
+  /* 垂直居中 */
   align-items: center;
-  /* 左右两端对齐 */
+  /* 两端对齐 */
   justify-content: space-between;
 }
 .hint {
@@ -360,12 +326,10 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
 .user {
   display: flex;
   align-items: center;
-  /* 子元素直接统一间距8px */
+  /* 统一间距 */
   gap: 8px;
 }
-/* 头像 + 昵称：整块是一个胶囊形链接。
-   左边 3px、右边 8px 的内边距让圆形头像不贴边，
-   悬停时底色铺开也才是完整的胶囊，不是半个圆 */
+/* 头像和昵称胶囊 */
 .user-link {
   display: flex;
   align-items: center;
@@ -396,17 +360,11 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
 }
 .content {
   padding: 24px;
-  /* ★ flex: 1 + min-height: 0 + overflow-y: auto 是"内容区自己滚动"的标准三件套：
-     - flex: 1         占满 topbar 剩下的高度
-     - min-height: 0   ★ 关键。flex 子项默认 min-height: auto，
-                       意思是"不能小于内容高度"，于是内容一长就把父级撑开，
-                       滚动又跑到整个页面上去了，侧边栏照样滚走
-     - overflow-y: auto 溢出时才出滚动条
-     只写前两行是没用的，这是 flex 布局最常见的一个坑 */
+  /* 内容区自己滚动 */
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  /* 内容区就是"纸"本身，不再铺渐变 */
+  /* 内容区底色 */
   background: var(--bg-page);
 }
 

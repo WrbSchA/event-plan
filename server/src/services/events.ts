@@ -1,47 +1,32 @@
+// 事件服务：增删查改、筛选、日历与去年今天
 import { Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 import { AppError } from '../errors'
 import { todayInChina } from '../lib/today'
 
-/**
- * 事件模块：增删改查、列表筛选、日历区间查询、去年今天。
- *
- * 对外入口（由 routes/events.ts 调用）：
- *   listEvents / createEvent / getEvent / updateEvent / deleteEvent
- *   listCalendar   日历用，返回一段日期区间内的全部事件
- *   getOnThisDay   首页「去年今天」，只查去年同一天
- *
- * 全文件共用的三条口径，改代码前先看：
- *   ① 日期一律以 'YYYY-MM-DD' 字符串进出接口，不传 Date。
- *      库里是 DATE 列，Prisma 读出来是 UTC 零点的 Date，直接返回再被
- *      前端 new Date() 解析，部分时区会整体退一天（这个项目踩过三次）。
- *   ② 时间一律是 'HH:mm' 定长补零字符串，字典序即时间序，比较不用转 Date。
- *   ③ "空"只有一种写法：null。库里不混 undefined 和 ''。
- */
+// 出参形状
 
-// ── 一、出参形状 ──────────────────────────────────────────────
-
-// 列表 / 详情 / 创建 / 更新共用一个出参形状；改字段要同步前端 api/events.ts
+// 列表与详情共用的出参
 export type EventListItem = {
   id: number
   title: string
   content: string | null
-  // 'YYYY-MM-DD'。为什么不返回 Date，见文件头 ①
+  // YYYY-MM-DD 字符串
   startDate: string
-  // 'HH:mm'，null 表示这一天没填具体时间
+  // HH:mm，可为空
   startTime: string | null
-  // 只有跨天事件才有值
+  // 仅跨天事件有值
   endDate: string | null
   endTime: string | null
   location: string
   tag: string
   mood: string
   importance: number
-  // ISO 串而不是 'YYYY-MM-DD'：详情页要显示到时分
+  // ISO 串，显示到时分
   createdAt: string
 }
 
-// 数据库原始行的形状，只用来喂给 toListItem
+// 数据库行，仅给 toListItem
 type EventRow = {
   id: number
   title: string
@@ -57,14 +42,12 @@ type EventRow = {
   createdAt: Date
 }
 
-// DATE 列 → 'YYYY-MM-DD'
-// ★ 这里可以用 toISOString().slice(0, 10)，因为 @db.Date 读出来是
-//   "UTC 零点的 Date"。而 @db.DateTime 的列千万不能这么写：
-//   东八区凌晨 8 点前的事件会被切成前一天。这个项目踩过三次。
+// Date 转 YYYY-MM-DD
 function toDateKey(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
+// 转成列表项
 function toListItem(e: EventRow): EventListItem {
   return {
     id: e.id,
@@ -82,7 +65,7 @@ function toListItem(e: EventRow): EventListItem {
   }
 }
 
-// ── 二、筛选 ──────────────────────────────────────────────────
+// 筛选
 
 export type ListEventFilters = {
   keyword?: string
@@ -92,19 +75,16 @@ export type ListEventFilters = {
   importance?: number
 }
 
-// 时间范围用"区间重叠"判断，不是"开始日期落在范围内"。
-// 差别只对跨天事件有影响：11-26 ~ 11-28 的集训，用户筛 11-27，
-// 按开始日期判会被漏掉，按重叠判才正确。
-// 判断公式：事件的结束日（没跨天就用开始日）>= from，且开始日 <= to
+// 按区间重叠判断时间范围
 function overlapCondition(from?: Date, to?: Date): Prisma.EventWhereInput[] {
   const and: Prisma.EventWhereInput[] = []
   if (to) and.push({ startDate: { lte: to } })
   if (from) {
     and.push({
       OR: [
-        // 跨天事件：结束日 >= from 就算覆盖
+        // 跨天事件看结束日
         { endDate: { gte: from } },
-        // 没有结束日的（单日事件）：开始日 >= from
+        // 单日事件看开始日
         { endDate: null, startDate: { gte: from } },
       ],
     })
@@ -112,35 +92,28 @@ function overlapCondition(from?: Date, to?: Date): Prisma.EventWhereInput[] {
   return and
 }
 
-// 把用户选中的筛选项翻译成 Prisma 的 where。
-// 每个 if 都对应"用户确实选了这一项"，没选就不出现在条件里
+// 把筛选项翻译成 where
 function buildWhere(userId: number, f: ListEventFilters): Prisma.EventWhereInput {
   const where: Prisma.EventWhereInput = { userId }
 
-  // ① 关键词：只搜标题（这一版的决定）。
-  // 为什么不搜正文：正文是长文本，命中率高但相关性低，
-  // "搜什么都能搜到"等于没搜。
+  // 关键词只搜标题
   if (f.keyword) {
     where.title = { contains: f.keyword }
   }
 
-  // ② 标签：固定四个值之一，精确相等
-  // ★ if 不能省。写成 where.tag = f.tag 常驻挂载，
-  //   没选标签时 f.tag 是 undefined，虽然 Prisma 会忽略，
-  //   但只要哪天字段变成必填，这里就会静默变成筛 'undefined'
+  // 标签精确匹配
   if (f.tag) {
     where.tag = f.tag
   }
 
-  // ③ 时间范围：可能只给一端
+  // 时间范围可能只给一端
   const and = overlapCondition(f.from, f.to)
   if (and.length) {
-    // ★ 用 AND 数组而不是 where.OR：
-    //   两处都写 where.OR 会互相覆盖（后写的把先写的顶掉）
+    // 用 AND 数组，避免互相覆盖
     where.AND = and
   }
 
-  // ④ 重要度
+  // 按重要度筛
   if (f.importance) {
     where.importance = f.importance
   }
@@ -148,21 +121,18 @@ function buildWhere(userId: number, f: ListEventFilters): Prisma.EventWhereInput
   return where
 }
 
+// 列表，带筛选与分页
 export async function listEvents(
   userId: number,
   params: { page: number; size: number } & ListEventFilters,
 ) {
-  // count 和 findMany 必须用同一个 where：
-  // 分开写两次，很容易改了一处忘了另一处，
-  // 症状是"共 20 条"但列表只有 3 条
+  // count 与 findMany 共用 where
   const where = buildWhere(userId, params)
 
   const [rows, total] = await Promise.all([
     prisma.event.findMany({
       where,
-      // 排序必须带 id 兜底：
-      // 同一天、同一时刻的事件如果不给第三排序键，
-      // 每次查询顺序可能不同，翻页会出现"同一条出现两次、另一条消失"
+      // 排序带 id 兜底，保证翻页稳定
       orderBy: [{ startDate: 'desc' }, { startTime: 'desc' }, { id: 'desc' }],
       skip: (params.page - 1) * params.size,
       take: params.size,
@@ -178,7 +148,7 @@ export async function listEvents(
   }
 }
 
-// ── 三、写入前的归一化与校验 ──────────────────────────────────
+// 归一化与校验
 
 export type EventInput = {
   title: string
@@ -193,14 +163,7 @@ export type EventInput = {
   importance: number
 }
 
-// 把"用户可能填得前后矛盾"的一组值修成干净的形状。
-// 三条规则，对应三种真实场景：
-//   1. 结束日期早于开始日期 → 直接报错，不能偷偷交换（用户会以为系统有 bug）
-//   2. 结束日期和开始日期是同一天 → endDate 存 null。
-//      存成"同一天的区间"会让前端多一层"这算不算跨天"的判断，
-//      归一化成 null 之后，"有没有 endDate"就等于"是不是跨天"
-//   3. 没有开始时间却有结束时间 → 结束时间丢掉。
-//      一个时间段必须有起点，只有终点没有意义
+// 修正矛盾字段并校验
 function normalize(input: EventInput) {
   let endDate = input.endDate ?? null
   let endTime = input.endTime ?? null
@@ -216,15 +179,14 @@ function normalize(input: EventInput) {
     endTime = null
   }
 
-  // 同一天的时间段：结束时间必须晚于开始时间。
-  // 'HH:mm' 是定长补零的，字符串比较就等于时间比较，不用转 Date
+  // 同一天的时间段要先后有序
   if (!endDate && input.startTime && endTime && endTime <= input.startTime) {
     throw new AppError(400, '结束时间要晚于开始时间', 'INVALID_TIME_RANGE')
   }
 
   return {
     title: input.title,
-    // 可选字段统一成 null，避免库里混着 undefined / null / '' 三种"空"
+    // 可选字段统一为 null
     content: input.content ?? null,
     startDate: input.startDate,
     startTime: input.startTime ?? null,
@@ -237,13 +199,13 @@ function normalize(input: EventInput) {
   }
 }
 
-// ── 四、增删改查 ──────────────────────────────────────────────
+// 增删改查
 
+// 新建事件
 export async function createEvent(userId: number, input: EventInput) {
   const event = await prisma.event.create({
     data: {
-      // userId 来自登录态，永远不从 req.body 取。
-      // 一旦从 body 取，任何人都能往别人的账号里塞数据
+      // userId 只从登录态取
       userId,
       ...normalize(input),
     },
@@ -251,8 +213,7 @@ export async function createEvent(userId: number, input: EventInput) {
   return toListItem(event as EventRow)
 }
 
-// 用 findFirst({ id, userId }) 一条 SQL 同时做过滤和鉴权。
-// 找不到抛 404 而不是 403：返回 403 等于告诉攻击者"这条存在，只是不属于你"
+// 一条 SQL 同时过滤和鉴权
 async function findOwnedEvent(userId: number, id: number) {
   const event = await prisma.event.findFirst({ where: { id, userId } })
   if (!event) {
@@ -261,21 +222,21 @@ async function findOwnedEvent(userId: number, id: number) {
   return event as EventRow
 }
 
+// 读一条事件
 export async function getEvent(userId: number, id: number) {
   return toListItem(await findOwnedEvent(userId, id))
 }
 
-// PATCH 的语义是"只改我传的"。所以每个字段都是"没传就沿用库里那个"，
-// 而不是"没传就清空"—— ?? 和 === undefined 的判断就是在表达这件事
+// PATCH 只改传了的字段
 export type UpdateEventInput = Partial<EventInput>
 
+// 更新事件
 export async function updateEvent(userId: number, id: number, input: UpdateEventInput) {
   const cur = await findOwnedEvent(userId, id)
 
   const merged: EventInput = {
     title: input.title ?? cur.title,
-    // content 可以被显式清空（传 null），所以不能写 ??：
-    // ?? 会把 null 也当成"没传"，导致用户清空正文失效
+    // content 可显式清空，不能用 ??
     content: input.content === undefined ? cur.content : input.content,
     startDate: input.startDate ?? cur.startDate,
     startTime: input.startTime === undefined ? cur.startTime : input.startTime,
@@ -294,18 +255,16 @@ export async function updateEvent(userId: number, id: number, input: UpdateEvent
   return toListItem(event as EventRow)
 }
 
+// 删除事件
 export async function deleteEvent(userId: number, id: number) {
-  // 先鉴权。少了这步，任何人传一个 id 就能删别人的数据
+  // 先校验归属再删
   await findOwnedEvent(userId, id)
   await prisma.event.delete({ where: { id } })
 }
 
-// ── 五、日历 ──────────────────────────────────────────────────
+// 日历
 
-// 日历格子里放不下那么多字段，只给必要的几个。
-// ★ 返回 startDate / endDate 两个日期，让**前端**决定这条要画在哪几格。
-//   在服务端展开成"日期数组"也可以，但那样前端就分不清
-//   "这是事件的第一天"还是"这是它的第 2 天"，画不出连续感
+// 日历格子只给必要字段
 export type CalendarEvent = {
   id: number
   title: string
@@ -317,20 +276,17 @@ export type CalendarEvent = {
   importance: number
 }
 
-// from / to 必填：日历永远知道自己在看哪个月，
-// 不给范围就是全表扫描
+// 日历区间查询
 export async function listCalendar(userId: number, from: Date, to: Date) {
   const rows = await prisma.event.findMany({
     where: {
       userId,
-      // 和列表用同一套"区间重叠"判断：
-      // 10-31 开始、11-02 结束的事件，在 11 月视图里也要出现
+      // 与列表同一套重叠判断
       AND: overlapCondition(from, to),
     },
-    // 同一天里按时间先后排，格子内的事件顺序才稳定
+    // 同一天按时间排序
     orderBy: [{ startDate: 'asc' }, { startTime: 'asc' }, { id: 'asc' }],
-    // ★ 硬上限：没有分页就必须有它，
-    //   否则有人传 from=1970&to=2099 会让数据库一次吐十几万行
+    // 硬上限，防大范围查询
     take: 500,
     select: {
       id: true,
@@ -359,18 +315,14 @@ export async function listCalendar(userId: number, from: Date, to: Date) {
   }
 }
 
-// ── 六、去年今天 ──────────────────────────────────────────────
-//
-// 只取去年同一个日期这一天，不做 ±N 天扩展：这个入口给的是"回头一瞥"，
-// 多给几天就变成第二个列表页了。
+// 去年今天，只看同一天
 export async function getOnThisDay(userId: number) {
   const today = todayInChina() // 'YYYY-MM-DD'
   const [y, m, d] = today.split('-')
   const lastYear = `${Number(y) - 1}-${m}-${d}`
 
   const events = await prisma.event.findMany({
-    // 转成 UTC 零点的 Date 再比：DATE 列在 Prisma 里就是这么存的。
-    // 2 月 29 日出生的人在平年查不到，返回空列表即可 —— 不造一个假日期
+    // 转成 UTC 零点再比较
     where: { userId, startDate: new Date(`${lastYear}T00:00:00.000Z`) },
     orderBy: [{ startTime: 'asc' }, { id: 'asc' }],
   })

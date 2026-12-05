@@ -1,21 +1,16 @@
+// 回顾：月度与年度统计
 import type { PlanStatus } from '@prisma/client'
 import { prisma } from '../lib/prisma'
-// 月份边界的算法和侧边栏小结共用一份，避免两处口径漂移
+// 月份工具与侧边栏共用
 import { monthRange, pad, toDateString, toDbDate } from '../lib/month'
 
-// ── 一个月的回顾
-//
-// 设计原则：**只放算得准的指标**。
-// 比如"本月打勾了几个计划步骤"，曾经因为 PlanStep 只有 isDone、
-// 没有打勾时间而放弃过 —— 现在有了 done_at（只到天），这个口径才立得住：
-// 它回答的是"哪一天勾的"，不是"最后一次操作是什么时候"。
+// 月度回顾
 
-// 按天列表里的一行：可能是记录，也可能是重要日子。
-// 用 kind 区分而不是分两个数组，前端一份列表就能按顺序渲染
+// 按天列表的一行，用 kind 区分来源
 export type ReviewDayItem = {
   id: number
   title: string
-  tag: string // 重要日子没有标签，给空字符串，前端按 kind 处理
+  tag: string // 重要日子无标签
   mood: string
   kind: 'event' | 'milestone'
 }
@@ -25,23 +20,22 @@ export type ReviewDay = {
   items: ReviewDayItem[]
 }
 
-// 一张"本月有新进展的计划"
-// 进这个列表的条件只有一条：本月至少有一个步骤被勾上
+// 本月有新进展的计划
 export type ReviewPlan = {
   id: number
   title: string
   status: PlanStatus
   doneThisMonth: number // 本月勾了几步
-  stepTotal: number // 这个计划一共几步
-  doneTotal: number // 到现在累计完成几步（进度条要的是它）
-  lastDoneAt: string // 最近一次勾选的日期 'YYYY-MM-DD'
+  stepTotal: number // 总步数
+  doneTotal: number // 累计完成步数
+  lastDoneAt: string // 最近勾选日期
 }
 
 export type ReviewResult = {
   month: string // 'YYYY-MM'
   eventCount: number
   activeDays: number
-  // 完成率用"条目"口径：分母是这个月的日程条目总数，不是天数
+  // 完成率按条目算
   schedule: { done: number; total: number }
   weatherDays: number
   tags: { tag: string; count: number }[]
@@ -52,16 +46,17 @@ export type ReviewResult = {
 
 const ALL_TAGS = ['学习', '生活', '工作', '其他']
 
+// 月度回顾数据
 export async function getReview(userId: number, month: string): Promise<ReviewResult> {
   const [start, next] = monthRange(month)
   const from = toDbDate(start)
   const to = toDbDate(next)
 
-  // 四组数据并行取，互不依赖
+  // 六组数据并行取
   const [events, scheduleTotal, scheduleDone, weatherDays, monthSteps, milestones] = await Promise.all([
     prisma.event.findMany({
       where: { userId, startDate: { gte: from, lt: to } },
-      // 一天里多条时按 id 倒序，保证"最新记的在上面"
+      // 同一天按 id 倒序
       orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
       select: { id: true, title: true, tag: true, mood: true, startDate: true },
     }),
@@ -74,15 +69,12 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     prisma.dayLog.count({
       where: { userId, date: { gte: from, lt: to }, weather: { not: null } },
     }),
-    // 本月被打过勾的步骤。只取 planId + doneAt：
-    // "哪个计划、哪天"两列就够聚合了，步骤正文在回顾里用不上
+    // 只取 planId 与 doneAt
     prisma.planStep.findMany({
       where: { doneAt: { gte: from, lt: to }, plan: { userId } },
       select: { planId: true, doneAt: true },
     }),
-    // 重要日子：本月的全部，加上"每年重复"的全部。
-    // yearly 的没法在 SQL 里按月日筛（MySQL 要拆 MONTH()/DAY()），
-    // 数据量很小，取回来在内存里按 'MM-DD' 过滤更简单
+    // 重要日子：本月全部加每年重复
     prisma.milestone.findMany({
       where: {
         userId,
@@ -92,8 +84,7 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     }),
   ])
 
-  // ── 一次遍历同时攒出三样东西：热力、按天分组、标签计数
-  //   为什么不写三个 groupBy：数据已经全在内存里了，再查三次库没有意义
+  // 一次遍历攒出热力、分组、标签
   const heat: Record<string, number> = {}
   const dayMap = new Map<string, ReviewDayItem[]>()
   const tagCount: Record<string, number> = {}
@@ -115,15 +106,12 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     if (arr) arr.push(item)
     else dayMap.set(key, [item])
 
-    // 标签可能是历史值（以后改了选项名），兜底记到"其他"
+    // 旧标签兜底记到其他
     if (tagCount[e.tag] === undefined) tagCount['其他'] = (tagCount['其他'] ?? 0) + 1
     else tagCount[e.tag] = (tagCount[e.tag] ?? 0) + 1
   }
 
-  // ── 重要日子并进按天列表
-  // 为什么并进来而不是单开一张卡：它属于"那一天"。
-  // 单独列一张表，翻回顾时还得自己去对日期，反而更远
-  // 不能叫 month：函数参数已经是 month（'YYYY-MM'），重名会直接编译失败
+  // 重要日子并入按天列表
   const monthPart = start.slice(5, 7) // '12'
   const year = start.slice(0, 4)
   for (const m of milestones) {
@@ -132,10 +120,9 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     let day: string
 
     if (m.yearly) {
-      // 每年重复的只取同月；日期换成"本月这一年的同一天"，
-      // 否则 2020 年记的生日会跑到 2020 年那一页去
+      // 每年重复的换到本年同一天
       if (md.slice(0, 2) !== monthPart) continue
-      // 2 月 29 日在平年没有对应日期，跳过，不造一个不存在的 2/29
+      // 平年跳过 2 月 29 日
       if (md === '02-29') {
         const y = Number(year)
         const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
@@ -149,29 +136,26 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     const item: ReviewDayItem = {
       id: m.id,
       title: m.title,
-      // 重要日子没有标签和心情，用空字符串占位，前端按 kind 渲染成菱形
+      // 标签和心情留空
       tag: '',
       mood: '',
       kind: 'milestone',
     }
     const arr = dayMap.get(day)
-    // 插到当天最前面：同一天里，节点比琐事更该先被看到
+    // 插到当天最前面
     if (arr) arr.unshift(item)
     else dayMap.set(day, [item])
   }
 
-  // 加了重要日子之后，Map 的键可能来自两轮循环，插入顺序不再等于日期顺序，
-  // 这里必须显式倒序排一次
+  // 两轮插入后需显式倒序
   const days: ReviewDay[] = [...dayMap.entries()]
     .map(([date, items]) => ({ date, items }))
     .sort((a, b) => b.date.localeCompare(a.date))
 
-  // ── 计划进展：先按 planId 把本月勾选聚起来（次数 + 最近一天）
-  //   为什么要"最近一天"：列表要按"谁刚有进展"排，而不是按计划大小排
+  // 按 planId 聚合本月勾选
   const planAgg = new Map<number, { count: number; last: string }>()
   for (const s of monthSteps) {
-    // where 已经把 doneAt 限定在区间内，理论上不会为空；
-    // 真为空说明数据被手动改过，跳过比让整页崩掉好
+    // doneAt 为空则跳过
     if (!s.doneAt) continue
     const day = toDateString(s.doneAt)
     const cur = planAgg.get(s.planId)
@@ -182,7 +166,7 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     }
   }
 
-  // 第二步才查计划本身：只有真的被打过勾的计划才需要标题和进度
+  // 只查有进展的计划
   const planRows = planAgg.size
     ? await prisma.plan.findMany({
         where: { userId, id: { in: [...planAgg.keys()] } },
@@ -190,7 +174,7 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
           id: true,
           title: true,
           status: true,
-          // 进度条的分母是"全部步骤"，所以这里要拿全量（不只是本月勾的）
+          // 取全部步骤算进度
           steps: { select: { isDone: true } },
         },
       })
@@ -209,20 +193,17 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
         lastDoneAt: agg.last,
       }
     })
-    // 日期是 'YYYY-MM-DD' 定长格式，字典序就是时间序，不用 new Date
+    // 按最近勾选日期倒序
     .sort((a, b) => b.lastDoneAt.localeCompare(a.lastDoneAt) || b.doneThisMonth - a.doneThisMonth)
 
   return {
     month,
     eventCount: events.length,
-    // 活跃天数 = 有记录的不同日期数。和"登录天数"不是一回事，
-    // 这里衡量的是"你写下来过几天"
+    // 活跃天数即有记录的天数
     activeDays: days.length,
     schedule: { done: scheduleDone, total: scheduleTotal },
     weatherDays,
-    // 固定按 ALL_TAGS 的顺序返回，不按数量排：
-    // 这是一张"维度表"，每个月同一行永远在同一个位置，
-    // 横向对比两个月时眼睛不用重新找行；没记录的也占一行、显示 0
+    // 标签固定顺序返回
     tags: ALL_TAGS.map((tag) => ({ tag, count: tagCount[tag] ?? 0 })),
     plans,
     heat,
@@ -230,14 +211,7 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
   }
 }
 
-// ══════════════════════════════════════════════════════
 // 年度回顾
-//
-// 和月度回顾的区别不只是"乘 12"：
-//   月看的是"这个月做了什么"，年看的是"这一年大概是什么样子"。
-//   所以年度不需要按天列表、不需要标签条，只要 12 个月的高低起伏
-//   加两句话——写得最多的标签、最活跃的一天。
-// ══════════════════════════════════════════════════════
 
 export type YearMonthPoint = {
   month: string // '2026-01'
@@ -256,6 +230,7 @@ export type YearResult = {
   topDay: { date: string; count: number } | null
 }
 
+// 年度回顾数据
 export async function getYearReview(userId: number, year: string): Promise<YearResult> {
   const from = toDbDate(`${year}-01-01`)
   const to = toDbDate(`${Number(year) + 1}-01-01`)
@@ -269,7 +244,7 @@ export async function getYearReview(userId: number, year: string): Promise<YearR
       where: { doneAt: { gte: from, lt: to }, plan: { userId } },
       select: { doneAt: true },
     }),
-    // 和月度一样：本年度的 + 全部"每年重复"的
+    // 本年度加每年重复
     prisma.milestone.findMany({
       where: {
         userId,
@@ -279,8 +254,7 @@ export async function getYearReview(userId: number, year: string): Promise<YearR
     }),
   ])
 
-  // 12 个月先建好，没有数据的月份也要在图上占一个位置（高度为 0），
-  // 否则柱状图的横轴会缺格，看的人会以为"那几个月不存在"
+  // 先建满 12 个月
   const months: YearMonthPoint[] = Array.from({ length: 12 }, (_, i) => ({
     month: `${year}-${pad(i + 1)}`,
     eventCount: 0,
@@ -306,8 +280,7 @@ export async function getYearReview(userId: number, year: string): Promise<YearR
     months[m]!.stepCount += 1
   }
 
-  // 重要日子的计数口径：一年里"过了一次"就算一个。
-  // yearly 的（生日、纪念日）在一年里只出现一次，不管它的 date 是哪年
+  // 每年重复的只算一次
   let milestoneCount = 0
   for (const m of milestones) {
     if (!m.yearly) {

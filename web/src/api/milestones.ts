@@ -1,10 +1,11 @@
+// 重要日子接口
 import { http } from './client'
 
-// 一条重要日子。字段和后端 MilestoneItem 一字不差
+// 一条重要日子
 export interface MilestoneItem {
   id: number
   title: string
-  date: string       // 'YYYY-MM-DD'
+  date: string       // 日期
   note: string | null
   yearly: boolean
 }
@@ -16,15 +17,17 @@ export interface SaveMilestoneInput {
   yearly?: boolean
 }
 
-// 全量。个人一年十几条，不分页 —— 也正因为如此，
-// "每年重复"的展开可以放在前端做，后端不用写复杂的区间查询
+// 全量查询重要日子
 export const listMilestones = () => http.get<MilestoneItem[]>('/milestones')
 
+// 新建重要日子
 export const createMilestone = (body: SaveMilestoneInput) =>
   http.post<{ milestone: MilestoneItem }>('/milestones', body)
 
+// 更新重要日子
 export const updateMilestone = (id: number, body: Partial<SaveMilestoneInput>) =>
   http.patch<{ milestone: MilestoneItem }>(`/milestones/${id}`, body)
 
+// 删除重要日子
 export const deleteMilestone = (id: number) =>
   http.delete<{ ok: true }>(`/milestones/${id}`)
