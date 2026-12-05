@@ -12,6 +12,7 @@ const yearSchema = z.string().regex(/^\d{4}$/, '年份格式应为 YYYY')
 const querySchema = z.object({ month: monthSchema })
 const yearQuerySchema = z.object({ year: yearSchema })
 
+
 router.get('/', requireAuth, async (req, res) => {
   const { month } = querySchema.parse(req.query)
   res.json(await reviewService.getReview(req.userId!, month))

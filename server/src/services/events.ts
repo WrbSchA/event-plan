@@ -3,19 +3,30 @@ import { prisma } from '../lib/prisma'
 import { AppError } from '../errors'
 import { todayInChina } from '../lib/today'
 
-// ─────────────────────────────────────────────────────────────
-// 一、把"数据库形状"翻译成"接口形状"
-// ─────────────────────────────────────────────────────────────
+/**
+ * 事件模块：增删改查、列表筛选、日历区间查询、去年今天。
+ *
+ * 对外入口（由 routes/events.ts 调用）：
+ *   listEvents / createEvent / getEvent / updateEvent / deleteEvent
+ *   listCalendar   日历用，返回一段日期区间内的全部事件
+ *   getOnThisDay   首页「去年今天」，只查去年同一天
+ *
+ * 全文件共用的三条口径，改代码前先看：
+ *   ① 日期一律以 'YYYY-MM-DD' 字符串进出接口，不传 Date。
+ *      库里是 DATE 列，Prisma 读出来是 UTC 零点的 Date，直接返回再被
+ *      前端 new Date() 解析，部分时区会整体退一天（这个项目踩过三次）。
+ *   ② 时间一律是 'HH:mm' 定长补零字符串，字典序即时间序，比较不用转 Date。
+ *   ③ "空"只有一种写法：null。库里不混 undefined 和 ''。
+ */
 
-// 返回给前端的形状。列表、详情、创建、更新，四处共用这一个类型
+// ── 一、出参形状 ──────────────────────────────────────────────
+
+// 列表 / 详情 / 创建 / 更新共用一个出参形状；改字段要同步前端 api/events.ts
 export type EventListItem = {
   id: number
   title: string
   content: string | null
-  // ★ 日期统一是 'YYYY-MM-DD' 字符串，不是 Date，也不是 ISO 串。
-  //   理由：数据库里 start_date 是 DATE 类型（只有年月日），
-  //   如果返回 Date，前端 new Date(...) 再取本地年月日，
-  //   部分时区下会整体退一天。字符串没有时区，传什么就是什么。
+  // 'YYYY-MM-DD'。为什么不返回 Date，见文件头 ①
   startDate: string
   // 'HH:mm'，null 表示这一天没填具体时间
   startTime: string | null
@@ -26,7 +37,7 @@ export type EventListItem = {
   tag: string
   mood: string
   importance: number
-  // 详情页第一行要显示"这条是什么时候记的"
+  // ISO 串而不是 'YYYY-MM-DD'：详情页要显示到时分
   createdAt: string
 }
 
@@ -71,9 +82,7 @@ function toListItem(e: EventRow): EventListItem {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// 二、筛选
-// ─────────────────────────────────────────────────────────────
+// ── 二、筛选 ──────────────────────────────────────────────────
 
 export type ListEventFilters = {
   keyword?: string
@@ -103,6 +112,8 @@ function overlapCondition(from?: Date, to?: Date): Prisma.EventWhereInput[] {
   return and
 }
 
+// 把用户选中的筛选项翻译成 Prisma 的 where。
+// 每个 if 都对应"用户确实选了这一项"，没选就不出现在条件里
 function buildWhere(userId: number, f: ListEventFilters): Prisma.EventWhereInput {
   const where: Prisma.EventWhereInput = { userId }
 
@@ -129,7 +140,7 @@ function buildWhere(userId: number, f: ListEventFilters): Prisma.EventWhereInput
     where.AND = and
   }
 
-  // ④ 重要度：精确匹配
+  // ④ 重要度
   if (f.importance) {
     where.importance = f.importance
   }
@@ -167,9 +178,7 @@ export async function listEvents(
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// 三、写入前的归一化与校验
-// ─────────────────────────────────────────────────────────────
+// ── 三、写入前的归一化与校验 ──────────────────────────────────
 
 export type EventInput = {
   title: string
@@ -228,9 +237,7 @@ function normalize(input: EventInput) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// 四、增删改查
-// ─────────────────────────────────────────────────────────────
+// ── 四、增删改查 ──────────────────────────────────────────────
 
 export async function createEvent(userId: number, input: EventInput) {
   const event = await prisma.event.create({
@@ -293,9 +300,7 @@ export async function deleteEvent(userId: number, id: number) {
   await prisma.event.delete({ where: { id } })
 }
 
-// ─────────────────────────────────────────────────────────────
-// 五、日历
-// ─────────────────────────────────────────────────────────────
+// ── 五、日历 ──────────────────────────────────────────────────
 
 // 日历格子里放不下那么多字段，只给必要的几个。
 // ★ 返回 startDate / endDate 两个日期，让**前端**决定这条要画在哪几格。
@@ -354,14 +359,10 @@ export async function listCalendar(userId: number, from: Date, to: Date) {
   }
 }
 
-
-// ─────────────────────────────────────────────────────────────
-// 去年今天
+// ── 六、去年今天 ──────────────────────────────────────────────
 //
-// 只取"去年同一个日期"这一天的记录，不做 ±N 天的扩展：
-// 这个入口给的是"回头一瞥"，一次看到两条就够，
-// 多给几天反而变成第二个列表页。
-// ─────────────────────────────────────────────────────────────
+// 只取去年同一个日期这一天，不做 ±N 天扩展：这个入口给的是"回头一瞥"，
+// 多给几天就变成第二个列表页了。
 export async function getOnThisDay(userId: number) {
   const today = todayInChina() // 'YYYY-MM-DD'
   const [y, m, d] = today.split('-')

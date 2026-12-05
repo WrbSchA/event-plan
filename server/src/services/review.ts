@@ -220,9 +220,10 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
     activeDays: days.length,
     schedule: { done: scheduleDone, total: scheduleTotal },
     weatherDays,
-    tags: ALL_TAGS.map((tag) => ({ tag, count: tagCount[tag] ?? 0 })).sort(
-      (a, b) => b.count - a.count,
-    ),
+    // 固定按 ALL_TAGS 的顺序返回，不按数量排：
+    // 这是一张"维度表"，每个月同一行永远在同一个位置，
+    // 横向对比两个月时眼睛不用重新找行；没记录的也占一行、显示 0
+    tags: ALL_TAGS.map((tag) => ({ tag, count: tagCount[tag] ?? 0 })),
     plans,
     heat,
     days,
