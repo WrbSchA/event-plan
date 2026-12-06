@@ -3,6 +3,12 @@ import type { PlanStatus } from '@prisma/client'
 import { prisma } from '../lib/prisma'
 // 月份工具与侧边栏共用
 import { monthRange, pad, toDateString, toDbDate } from '../lib/month'
+import { todayInChina } from '../lib/today'
+
+// 东八区零点对应的 UTC 时间点
+function toChinaMidnight(d: Date): Date {
+  return new Date(d.getTime() - 8 * 3600 * 1000)
+}
 
 // 月度回顾
 
@@ -83,6 +89,29 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
       select: { id: true, title: true, date: true, yearly: true },
     }),
   ])
+
+  // 活跃天数：事件、计划、日程任一有创建行为的天
+  const [evCreated, planCreated, dpCreated] = await Promise.all([
+    prisma.event.findMany({
+      where: { userId, createdAt: { gte: toChinaMidnight(from), lt: toChinaMidnight(to) } },
+      select: { createdAt: true },
+    }),
+    prisma.plan.findMany({
+      where: { userId, createdAt: { gte: toChinaMidnight(from), lt: toChinaMidnight(to) } },
+      select: { createdAt: true },
+    }),
+    prisma.dayPlan.findMany({
+      where: { userId, createdAt: { gte: toChinaMidnight(from), lt: toChinaMidnight(to) } },
+      select: { createdAt: true },
+    }),
+  ])
+
+  const activeSet = new Set<string>()
+  for (const r of [...evCreated, ...planCreated, ...dpCreated]) {
+    const d = todayInChina(r.createdAt)
+    // 挡掉时区边界溢出的记录
+    if (d >= start && d < next) activeSet.add(d)
+  }
 
   // 一次遍历攒出热力、分组、标签
   const heat: Record<string, number> = {}
@@ -199,8 +228,8 @@ export async function getReview(userId: number, month: string): Promise<ReviewRe
   return {
     month,
     eventCount: events.length,
-    // 活跃天数即有记录的天数
-    activeDays: days.length,
+    // 活跃天数按创建行为算
+    activeDays: activeSet.size,
     schedule: { done: scheduleDone, total: scheduleTotal },
     weatherDays,
     // 标签固定顺序返回
@@ -253,6 +282,31 @@ export async function getYearReview(userId: number, year: string): Promise<YearR
       select: { date: true, yearly: true },
     }),
   ])
+
+  // 活跃天数：事件、计划、日程任一有创建行为的天
+  const [evCreated, planCreated, dpCreated] = await Promise.all([
+    prisma.event.findMany({
+      where: { userId, createdAt: { gte: toChinaMidnight(from), lt: toChinaMidnight(to) } },
+      select: { createdAt: true },
+    }),
+    prisma.plan.findMany({
+      where: { userId, createdAt: { gte: toChinaMidnight(from), lt: toChinaMidnight(to) } },
+      select: { createdAt: true },
+    }),
+    prisma.dayPlan.findMany({
+      where: { userId, createdAt: { gte: toChinaMidnight(from), lt: toChinaMidnight(to) } },
+      select: { createdAt: true },
+    }),
+  ])
+
+  const yStart = `${year}-01-01`
+  const yEnd = `${Number(year) + 1}-01-01`
+  const activeSet = new Set<string>()
+  for (const r of [...evCreated, ...planCreated, ...dpCreated]) {
+    const d = todayInChina(r.createdAt)
+    // 挡掉时区边界溢出的记录
+    if (d >= yStart && d < yEnd) activeSet.add(d)
+  }
 
   // 先建满 12 个月
   const months: YearMonthPoint[] = Array.from({ length: 12 }, (_, i) => ({
@@ -311,7 +365,8 @@ export async function getYearReview(userId: number, year: string): Promise<YearR
   return {
     year,
     eventCount: events.length,
-    activeDays: daySet.size,
+    // 活跃天数按创建行为算
+    activeDays: activeSet.size,
     stepCount: steps.length,
     milestoneCount,
     months,
