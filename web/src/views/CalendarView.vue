@@ -124,6 +124,7 @@ import {
 } from '@/api/milestones'
 import { dayInfo, type DayKind } from '@/utils/lunar'
 import { occurrencesBetween, type Occurrence } from '@/utils/milestone'
+import { usePageCache } from '@/stores/pageCache'
 
 const route = useRoute()
 const router = useRouter()
@@ -134,6 +135,38 @@ const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 const events = ref<CalendarEventItem[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
+
+// 页面数据缓存：切走再回来先用旧数据渲染，避免每次闪一下
+const CACHE_KEY = 'calendar'
+type CalendarCache = {
+  month: string
+  events: CalendarEventItem[]
+  milestones: MilestoneItem[]
+}
+
+const pageCache = usePageCache()
+// 有缓存时，刷新走静默模式
+let silent = false
+// 只在首次进入时尝试恢复
+let restored = false
+
+// 用缓存垫上：月份一致才复用
+function restoreCache() {
+  const c = pageCache.get<CalendarCache>(CACHE_KEY)
+  if (!c || c.month !== month.value) return
+  events.value = c.events
+  milestones.value = c.milestones
+  silent = true
+}
+
+// 写入缓存
+function saveCache() {
+  pageCache.set(CACHE_KEY, {
+    month: month.value,
+    events: events.value,
+    milestones: milestones.value,
+  })
+}
 
 function pad(n: number) {
   return String(n).padStart(2, '0')
@@ -318,6 +351,7 @@ async function save() {
       milestones.value.push(milestone)
     }
     clearForm()
+    saveCache()
     ElMessage.success('已保存')
   } finally {
     saving.value = false
@@ -341,18 +375,24 @@ async function remove() {
   await deleteMilestone(id)
   milestones.value = milestones.value.filter((m) => m.id !== id)
   clearForm()
+  saveCache()
   ElMessage.success('已删除')
 }
 
 async function load() {
+  // 有缓存时静默刷新，不闪暗色
+  const quiet = silent
+  silent = false
+
   // 请求整个网格范围
   const first = cells.value[0]
   const last = cells.value[cells.value.length - 1]
   if (!first || !last) return
 
-  // 直接传日期字符串
-  loading.value = true
-  error.value = null
+  if (!quiet) {
+    loading.value = true
+    error.value = null
+  }
   try {
     // 两个接口并行请求
     const [evRes, msRes] = await Promise.all([
@@ -361,13 +401,18 @@ async function load() {
     ])
     events.value = evRes.list
     milestones.value = msRes
+    error.value = null
+    saveCache()
   } catch (e) {
-    const err = e as { response?: { data?: { message?: string } } }
-    error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
-    events.value = []
-    milestones.value = []
+    // 静默刷新失败时保留旧数据
+    if (!quiet) {
+      const err = e as { response?: { data?: { message?: string } } }
+      error.value = err.response?.data?.message ?? '加载失败，请检查后端是否在运行'
+      events.value = []
+      milestones.value = []
+    }
   } finally {
-    loading.value = false
+    if (!quiet) loading.value = false
   }
 }
 
@@ -399,6 +444,11 @@ watch(
   () => route.query.month,
   () => {
     readQuery()
+    // 首次进入先用缓存垫上
+    if (!restored) {
+      restored = true
+      restoreCache()
+    }
     load()
   },
   { immediate: true },
