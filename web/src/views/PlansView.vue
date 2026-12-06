@@ -103,7 +103,7 @@
               :percentage="percentOf(p)"
               :stroke-width="6"
               :show-text="false"
-              color="#323232"
+              color="#4d4744"
               class="p-bar"
             />
             <span v-else class="p-bar-empty">还没有步骤</span>
@@ -167,7 +167,7 @@
                 :percentage="percent"
                 :stroke-width="8"
                 :show-text="false"
-                color="#323232"
+                color="#4d4744"
               />
             </div>
           </div>
@@ -743,6 +743,13 @@ watch(
 </script>
 
 <style scoped>
+/* 勾选框：选中态换成胶囊底色 */
+:deep(.el-checkbox__input.is-checked .el-checkbox__inner),
+:deep(.el-checkbox__input.is-checked .el-checkbox__inner:hover),
+:deep(.el-checkbox__input.is-indeterminate .el-checkbox__inner) {
+  background-color: #4d4744;
+  border-color: #4d4744;
+}
 /* 整页布局 */
 .page {
   height: 100%;
@@ -1185,7 +1192,7 @@ watch(
   font-size: 34px;
   font-weight: 600;
   line-height: 1.1;
-  color: var(--ink);
+  color: #4d4744;
   font-variant-numeric: tabular-nums;
 }
 .pct-label {

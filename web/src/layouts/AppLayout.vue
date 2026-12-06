@@ -9,23 +9,55 @@
       <nav>
         <!-- 主菜单，按 meta.menu 高亮 -->
         <router-link class="nav-item" to="/" :class="{ 'is-on': activeMenu === 'home' }">
-          今天
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"
+            />
+          </svg>
+          <span>今天</span>
         </router-link>
         <router-link class="nav-item" to="/events" :class="{ 'is-on': activeMenu === 'events' }">
-          事件
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5.5 4.5h13v9.5L14 18.5H5.5z" />
+            <path d="M14 18.5V14h4.5" />
+            <path d="M8.5 9h6M8.5 12h3.5" />
+          </svg>
+          <span>事件</span>
         </router-link>
-                <router-link class="nav-item" to="/plans" :class="{ 'is-on': activeMenu === 'plans' }">
-          计划
+        <router-link class="nav-item" to="/plans" :class="{ 'is-on': activeMenu === 'plans' }">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4.5 6.2l1.3 1.3 2.5-2.6" />
+            <path d="M12 6.2h7" />
+            <path d="M4.5 13.7l1.3 1.3 2.5-2.6" />
+            <path d="M12 13.7h7" />
+            <path d="M4.5 20h2.5" />
+            <path d="M12 20h7" />
+          </svg>
+          <span>计划</span>
         </router-link>
         <router-link class="nav-item" to="/calendar" :class="{ 'is-on': activeMenu === 'calendar' }">
-          日历
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="5.5" width="16" height="14" rx="2" />
+            <path d="M4 10.5h16M8.5 3.5v3.5M15.5 3.5v3.5" />
+            <path d="M8.5 14h2M13.5 14h2" />
+          </svg>
+          <span>日历</span>
         </router-link>
       </nav>
 
       <!-- 本月拾光：回顾入口 -->
       <router-link class="month-card" :to="`/review/${monthKey}`">
         <span class="mc-head">
-          <span class="mc-title">本月拾光</span>
+          <span class="mc-left">
+            <svg class="mc-book" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 6.4C10 4.9 7.4 4.4 4.4 4.7v12.9c3-.3 5.6.2 7.6 1.7 2-1.5 4.6-2 7.6-1.7V4.7c-3-.3-5.6.2-7.6 1.7z"
+              />
+              <path d="M12 6.4v12.9" />
+            </svg>
+            <span class="mc-title">本月拾光</span>
+          </span>
           <svg class="mc-star" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
             <path
               d="M 9 1 C 9.7 4 10.6 4.9 13.6 5.6 C 10.6 6.3 9.7 7.2 9 10.2 C 8.3 7.2 7.4 6.3 4.4 5.6 C 7.4 4.9 8.3 4 9 1 Z"
@@ -59,7 +91,12 @@
         to="/settings"
         :class="{ 'is-on': activeMenu === 'settings' }"
       >
-        设置
+        <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
+          <circle cx="15" cy="8" r="1.8" />
+          <circle cx="9" cy="16" r="1.8" />
+        </svg>
+        <span>设置</span>
       </router-link>
     </aside>
     <div class="main">
@@ -199,6 +236,23 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   align-items: flex-start;
   justify-content: space-between;
 }
+/* 图标与标题一组靠左 */
+.mc-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mc-book {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .mc-title {
   font-size: 13px;
   font-weight: 600;
@@ -262,8 +316,10 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
 }
 
 .nav-item {
-  /* 块级，占满整行 */
-  display: block;
+  /* 图标与文字并排 */
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 14px;
@@ -276,6 +332,17 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   transition:
     background 0.15s,
     color 0.15s;
+}
+/* 菜单图标：颜色跟随文字 */
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .nav-item + .nav-item {
   margin-top: 4px;
