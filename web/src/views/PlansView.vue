@@ -29,6 +29,30 @@
       >
         {{ PLAN_STATUS[s].label }}
       </button>
+
+      <!-- 排序下拉 -->
+      <div ref="sortWrap" class="sort-wrap">
+        <button type="button" class="sort-trigger" :class="{ on: sortOpen }" @click="sortOpen = !sortOpen">
+          排序：{{ sortLabel }}
+          <span v-if="sort !== 'created-desc'" class="arrow" :class="{ down: isDesc }"></span>
+          <span class="caret" :class="{ up: sortOpen }"></span>
+        </button>
+
+        <!-- 悬浮卡片 -->
+        <div v-if="sortOpen" class="sort-menu">
+          <button
+            v-for="opt in SORT_OPTIONS"
+            :key="opt.key"
+            type="button"
+            class="sort-item"
+            :class="{ on: sortKey === opt.key }"
+            @click="pickSort(opt.key)"
+          >
+            <span>{{ opt.label }}</span>
+            <span v-if="sortKey === opt.key" class="arrow" :class="{ down: isDesc }"></span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- 状态一：加载中 -->
@@ -56,7 +80,7 @@
     <div v-else class="body">
       <div class="list-col">
         <article
-          v-for="p in list"
+          v-for="p in sortedList"
           :key="p.id"
           class="p-card"
           :class="{ on: p.id === selectedId }"
@@ -211,7 +235,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -324,7 +348,101 @@ function readQuery() {
     typeof st === 'string' && PLAN_STATUS_LIST.includes(st as PlanStatus)
       ? (st as PlanStatus)
       : ''
+  // 读取排序，非法值回落到默认
+  const so = route.query.sort
+  const allowed: SortMode[] = [
+    'created-asc',
+    'created-desc',
+    'due-asc',
+    'due-desc',
+    'progress-asc',
+    'progress-desc',
+  ]
+  sort.value = allowed.includes(so as SortMode) ? (so as SortMode) : 'created-desc'
 }
+
+// 排序
+type SortKey = 'created' | 'due' | 'progress'
+type SortMode = `${SortKey}-asc` | `${SortKey}-desc`
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'created', label: '按创建时间' },
+  { key: 'due', label: '按截止时间' },
+  { key: 'progress', label: '按完成进度' },
+]
+
+const sort = ref<SortMode>('created-desc')
+// 下拉开关
+const sortOpen = ref(false)
+// 当前维度
+const sortKey = computed(() => sort.value.split('-')[0] as SortKey)
+// 是否降序
+const isDesc = computed(() => sort.value.endsWith('desc'))
+
+// 触发器文案：默认时不显示维度
+const sortLabel = computed(() => {
+  if (sort.value === 'created-desc') return '默认'
+  const hit = SORT_OPTIONS.find((o) => o.key === sortKey.value)
+  return hit ? hit.label.replace('按', '') : '默认'
+})
+
+// 展示用列表：排序不改变原始顺序
+const sortedList = computed(() => {
+  const arr = [...list.value]
+  const dir = isDesc.value ? -1 : 1
+
+  if (sortKey.value === 'due') {
+    arr.sort((a, b) => {
+      // 没有截止日期的沉底
+      if (!a.dueDate) return 1
+      if (!b.dueDate) return -1
+      if (a.dueDate === b.dueDate) return 0
+      return a.dueDate < b.dueDate ? -dir : dir
+    })
+  } else if (sortKey.value === 'progress') {
+    arr.sort((a, b) => {
+      const pa = percentOf(a)
+      const pb = percentOf(b)
+      if (pa === pb) return 0
+      return pa < pb ? dir : -dir
+    })
+  } else {
+    arr.sort((a, b) => {
+      if (a.createdAt === b.createdAt) return 0
+      return a.createdAt < b.createdAt ? -dir : dir
+    })
+  }
+  return arr
+})
+
+// 切换排序，默认排序不写进地址
+function setSort(next: SortMode) {
+  sort.value = next
+  router.replace({
+    name: 'plans',
+    query: { ...route.query, sort: next === 'created-desc' ? undefined : next },
+  })
+}
+
+// 选一项：再点同一项就翻转方向
+function pickSort(key: SortKey) {
+  if (sortKey.value === key) {
+    setSort(`${key}-${isDesc.value ? 'asc' : 'desc'}` as SortMode)
+  } else {
+    // 新选时给个舒服的默认方向：截止日期最近在前，其余高/新在前
+    setSort(`${key}-${key === 'due' ? 'asc' : 'desc'}` as SortMode)
+  }
+  sortOpen.value = false
+}
+
+// 点外面关掉下拉
+const sortWrap = ref<HTMLElement | null>(null)
+function onDocClick(e: MouseEvent) {
+  if (!sortOpen.value) return
+  if (sortWrap.value && !sortWrap.value.contains(e.target as Node)) sortOpen.value = false
+}
+onMounted(() => document.addEventListener('click', onDocClick))
+onUnmounted(() => document.removeEventListener('click', onDocClick))
 
 // 列表缓存
 const CACHE_KEY = 'plans'
@@ -701,6 +819,94 @@ watch(
   background: var(--ink);
   border-color: var(--ink);
   color: #fdfbf9;
+}
+/* 排序下拉 */
+.sort-wrap {
+  position: relative;
+  margin-left: 20px;
+}
+.sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 12px;
+  color: #fdfbf9;
+  background: #4d4744;
+  border: 1px solid #4d4744;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.sort-trigger:hover,
+.sort-trigger.on {
+  opacity: 0.86;
+}
+/* 展开小三角 */
+.caret {
+  width: 0;
+  height: 0;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 4px solid currentColor;
+  transition: transform 0.15s;
+}
+.caret.up {
+  transform: rotate(180deg);
+}
+/* 悬浮卡片 */
+.sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 170px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+.sort-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.sort-item:hover {
+  background: var(--beige-soft);
+  color: var(--ink);
+}
+.sort-item.on {
+  color: var(--ink);
+  font-weight: 500;
+}
+/* 排序方向三角 */
+.arrow {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-left: 5px;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-bottom: 5px solid currentColor;
+  vertical-align: middle;
+  transition: transform 0.15s;
+}
+/* 倒三角 */
+.arrow.down {
+  transform: rotate(180deg);
 }
 
 /* 通用面板 */
