@@ -112,7 +112,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 // 类型导入加 type 前缀
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -255,6 +255,17 @@ async function savePassword() {
 
 // 退出登录
 async function onLogout() {
+  // 二次确认，防止误点
+  try {
+    await ElMessageBox.confirm('', '确定退出登录', {
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+      customClass: 'logout-confirm'
+    })
+  } catch {
+    // 点了取消或关闭
+    return
+  }
   // logout 内部已兜底
   await auth.logout()
   // 用 replace 清掉历史

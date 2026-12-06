@@ -145,3 +145,53 @@
   background: rgba(50, 50, 50, 0.45);
   background-clip: content-box;
 }
+
+/* ── 退出确认框：纸感底 + 陶土红确认键 ── */
+.logout-confirm {
+  width: 280px;
+  padding: 13px 22px 18px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-soft);
+}
+.logout-confirm .el-message-box__header {
+  padding: 0 16px 0 0;
+  text-align: center;
+}
+.logout-confirm .el-message-box__title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #58534f;
+  justify-content: center;
+}
+/* 只留标题，正文已省略 */
+.logout-confirm .el-message-box__content {
+  display: none;
+}
+/* 按钮居中排在标题下方 */
+.logout-confirm .el-message-box__btns {
+  display: flex;
+  justify-content: center;
+  padding: 0 16px 0 0;
+  margin-top: 16px;
+  gap: 8px;
+}
+.logout-confirm .el-button {
+  border-radius: 9px;
+  font-size: 13px;
+  padding: 8px 18px;
+}
+/* 确认键：陶土红 */
+.logout-confirm .el-button--primary {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.logout-confirm .el-button--primary:hover,
+.logout-confirm .el-button--primary:focus {
+  background: #8f4d3f;
+  border-color: #8f4d3f;
+}
+.logout-confirm .el-button--primary:active {
+  background: #7d4336;
+  border-color: #7d4336;
+}

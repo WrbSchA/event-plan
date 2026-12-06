@@ -898,7 +898,7 @@ watch(
   border: none;
   background: none;
   padding: 0;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-2);
   cursor: pointer;
 }
