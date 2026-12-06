@@ -33,7 +33,7 @@
       <!-- 排序下拉 -->
       <div ref="sortWrap" class="sort-wrap">
         <button type="button" class="sort-trigger" :class="{ on: sortOpen }" @click="sortOpen = !sortOpen">
-          排序：{{ sortLabel }}
+          {{ sortLabel }}
           <span v-if="sort !== 'created-desc'" class="arrow" :class="{ down: isDesc }"></span>
           <span class="caret" :class="{ up: sortOpen }"></span>
         </button>
@@ -808,6 +808,8 @@ watch(
 .chip {
   font-size: 12px;
   padding: 4px 14px;
+  /* 不换行，宽度不够就压缩间距 */
+  white-space: nowrap;
   color: var(--ink-2);
   background: transparent;
   border: 1px solid var(--hairline);
@@ -1321,6 +1323,52 @@ watch(
   .list-col,
   .detail-col {
     overflow: visible;
+  }
+}
+
+/* ── 手机：筛选胶囊与排序按钮压紧，保证一行 ── */
+@media (max-width: 640px) {
+  .tabs {
+    gap: 6px;
+  }
+  .chip {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+  .sort-wrap {
+    margin-left: 8px;
+  }
+  .sort-trigger {
+    font-size: 11px;
+    padding: 3px 10px;
+    gap: 4px;
+  }
+}
+
+/* ── 手机：详情按屏底固定，两页对齐 ── */
+@media (max-width: 640px) {
+  .page {
+    height: auto;
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .list-col {
+    /* 比事件页多 90px，让详情下移到同一高度 */
+    height: calc(45vh + 60px);
+    overflow-y: auto;
+    padding-right: 0;
+  }
+  .detail-col {
+    /* 详情不内部滚动，随页面整体下滑 */
+    overflow: visible;
+    padding-right: 0;
+  }
+  /* 计划卡压扁 */
+  .p-card {
+    padding: 9px 11px 9px 15px;
   }
 }
 </style>

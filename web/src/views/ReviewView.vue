@@ -978,4 +978,104 @@ watch(month, load, { immediate: true })
     padding-left: 0;
   }
 }
+
+/* ── 手机：标题横排，统计两列，热力铺满 ── */
+@media (max-width: 640px) {
+  .review {
+    padding: 0;
+  }
+  .head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+  .title {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .sub {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .nav {
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+  .ym {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .back {
+    margin-left: auto;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .seg {
+    margin-left: 0;
+  }
+  .grid {
+    gap: 16px;
+  }
+  .lead {
+    padding-left: 0;
+    font-size: 20px;
+  }
+  /* 四格均分，宽度与下方卡片对齐 */
+  .stats {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    padding-left: 0;
+    margin: 8px 0 20px;
+  }
+  .stat {
+    padding: 6px 0 6px 16px;
+  }
+  /* 第一格没有竖线，单独多缩进一点 */
+  .stat:first-child {
+    padding-left: 28px;
+  }
+  /* 除第一格外，每格左边一条竖线 */
+  .stat:not(:first-child) {
+    border-left: 1px solid var(--hairline);
+  }
+  .stat:nth-child(3) {
+    border-left: 1px solid var(--hairline);
+    padding-left: 16px;
+  }
+  .s-label {
+    font-size: 11px;
+  }
+  .s-num {
+    font-size: 22px;
+  }
+  /* 卡片与统计对齐：同样只留左侧内边距 */
+  .card {
+    padding: 14px 16px 16px;
+  }
+  /* 右列改成单列后，卡片按内容撑开 */
+  .rcol {
+    gap: 14px;
+  }
+  /* 关键：桌面是 flex:1 1 0 平分高度，单列时会把卡片压扁、内容溢出压到下张卡上 */
+  .rcol > .card {
+    flex: 0 0 auto;
+  }
+  /* 按天回看：日期列窄一点 */
+  .day {
+    grid-template-columns: 62px 1fr;
+    gap: 10px;
+  }
+  /* 热力图铺满整行 */
+  .heat {
+    max-width: none;
+    gap: 5px;
+  }
+  .legend {
+    max-width: none;
+  }
+}
 </style>

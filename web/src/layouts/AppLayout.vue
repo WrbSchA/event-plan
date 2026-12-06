@@ -116,6 +116,46 @@
         <router-view />
       </main>
     </div>
+
+    <!-- 手机底部标签栏 -->
+    <nav class="tabbar">
+      <router-link to="/" class="tab" :class="{ 'is-on': activeMenu === 'home' }">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"
+          />
+        </svg>
+        <span>今天</span>
+      </router-link>
+      <router-link to="/events" class="tab" :class="{ 'is-on': activeMenu === 'events' }">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5.5 4.5h13v9.5L14 18.5H5.5z" />
+          <path d="M14 18.5V14h4.5" />
+          <path d="M8.5 9h6M8.5 12h3.5" />
+        </svg>
+        <span>事件</span>
+      </router-link>
+      <router-link to="/plans" class="tab" :class="{ 'is-on': activeMenu === 'plans' }">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4.5 6.2l1.3 1.3 2.5-2.6" />
+          <path d="M12 6.2h7" />
+          <path d="M4.5 13.7l1.3 1.3 2.5-2.6" />
+          <path d="M12 13.7h7" />
+          <path d="M4.5 20h2.5" />
+          <path d="M12 20h7" />
+        </svg>
+        <span>计划</span>
+      </router-link>
+      <router-link to="/calendar" class="tab" :class="{ 'is-on': activeMenu === 'calendar' }">
+        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="5.5" width="16" height="14" rx="2" />
+          <path d="M4 10.5h16M8.5 3.5v3.5M15.5 3.5v3.5" />
+          <path d="M8.5 14h2M13.5 14h2" />
+        </svg>
+        <span>日历</span>
+      </router-link>
+    </nav>
   </div>
 </template>
 
@@ -167,7 +207,7 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
 /* 侧边栏 */
 .sidebar{
   /* 侧边栏宽度 */
-  width: 232px;
+  width: 248px;
   padding: 20px 12px;
   /* 米色底 */
   background: var(--beige);
@@ -369,8 +409,9 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   min-width: 0;
   display: flex;
   flex-direction: column;
-  /* 固定视口高度 */
-  height: 100vh;
+  /* 内容整体缩到 96%，配合高度补偿 */
+  zoom: 0.96;
+  height: calc(100vh / 0.96);
 }
 .topbar {
   /* 固定高度 */
@@ -433,6 +474,65 @@ const initial = computed(() => auth.user?.nickname?.slice(0,1) ?? '?')
   overflow-y: auto;
   /* 内容区底色 */
   background: var(--bg-page);
+}
+
+/* 底部标签栏：桌面不出现 */
+.tabbar {
+  display: none;
+}
+
+/* ── 手机：侧栏换成底部标签栏 ── */
+@media (max-width: 640px) {
+  .sidebar {
+    display: none;
+  }
+  .main {
+    /* 手机上不做整体缩放 */
+    zoom: 1;
+    height: 100vh;
+    height: 100dvh;
+  }
+  .topbar {
+    height: 52px;
+    padding: 0 16px;
+  }
+  .content {
+    padding: 16px 16px 84px;
+  }
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    background: var(--beige);
+    border-top: 1px solid rgba(50, 50, 50, 0.08);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tab {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 0 7px;
+    font-size: 11px;
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .tab.is-on {
+    color: var(--ink);
+  }
+  .tab-icon {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }
 
 </style>

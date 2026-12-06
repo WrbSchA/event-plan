@@ -13,6 +13,16 @@
         <!-- 每日一句名言 -->
         <p class="quote">{{ quote }}</p>
       </div>
+
+      <!-- 手机上的倒计时小卡：桌面隐藏 -->
+      <router-link v-if="head" class="cd-mini" to="/calendar">
+        <span class="cm-label">倒计时</span>
+        <span class="cm-main">
+          <b v-if="headDays === 0">今天</b>
+          <b v-else>{{ headDays }}<i>天</i></b>
+        </span>
+        <span class="cm-title">{{ head.title }}</span>
+      </router-link>
     </header>
 
     <!-- 内容容器：包住三种状态 -->
@@ -52,12 +62,15 @@
                 </div>
               </div>
 
-              <!-- 本月回顾入口 -->
-              <router-link class="review-card" :to="`/review/${monthKey}`">
-                <span class="rc-label">本月回顾</span>
-                <span class="rc-month"><b>{{ monthNumber }}</b><i>月</i></span>
-                <span class="rc-go">→</span>
-              </router-link>
+              <!-- 回顾 + 倒计时，手机上并排 -->
+              <div class="pair">
+                <!-- 本月回顾入口 -->
+                <router-link class="review-card" :to="`/review/${monthKey}`">
+                  <span class="rc-label">本月回顾</span>
+                  <span class="rc-month"><b>{{ monthNumber }}</b><i>月</i></span>
+                  <span class="rc-go">→</span>
+                </router-link>
+              </div>
             </div>
 
             <!-- 空态撑满剩余高度 -->
@@ -298,7 +311,7 @@
               </span>
             </router-link>
 
-            <div class="panel">
+            <div class="panel panel-recent">
               <div class="card-head">
                 <span class="card-title">最近记录</span>
                 <span class="col-count">近 7 天</span>
@@ -319,7 +332,7 @@
               </ul>
             </div>
 
-            <div class="panel">
+            <div class="panel panel-due">
               <div class="card-head">
                 <span class="card-title">即将到期</span>
                 <span class="col-count">7 天内</span>
@@ -813,9 +826,9 @@ watch(
   justify-content: center;
   gap: 2px;
   padding: 10px 12px;
-  /* 浅陶土底色 */
-  background: #f5e9e3;
-  border: 1px solid #e8d3c9;
+  /* 米色底，和侧栏同色系 */
+  background: #ddd0c8;
+  border: 1px solid #c9b6a9;
   border-radius: 12px;
   text-decoration: none;
   transition:
@@ -823,8 +836,8 @@ watch(
     border-color 0.15s;
 }
 .review-card:hover {
-  background: #efdfd8;
-  border-color: #d9bdb1;
+  background: #d3c4ba;
+  border-color: #bfa99b;
 }
 .rc-label {
   font-size: 12px;
@@ -1528,5 +1541,231 @@ watch(
   border-top: 1px solid var(--hairline);
   font-size: 11px;
   color: var(--ink-3);
+}
+
+/* 手机上的倒计时小卡：桌面隐藏 */
+.cd-mini {
+  display: none;
+}
+
+/* 回顾 + 倒计时的包裹层：桌面拆开，参与外层 flex */
+.pair {
+  display: contents;
+}
+
+/* ── 手机：统计横排，回顾与倒计时并排 ── */
+@media (max-width: 640px) {
+  .stats-row {
+    order: 1;
+    display: flex;
+    /* 覆盖 1000px 断点的竖排 */
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+  }
+  .stats {
+    flex: 1 1 auto;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+    width: auto;
+    max-width: none;
+    /* 整体往右挪一点 */
+    padding: 0 0 0 14px;
+  }
+  .stat {
+    flex: 0 1 auto;
+    /* 往左对齐 */
+    align-items: flex-start;
+    text-align: left;
+    gap: 1px;
+  }
+  .stat-label {
+    font-size: 11px;
+  }
+  .stat-num {
+    font-size: 20px;
+  }
+  .stat-unit {
+    font-size: 11px;
+  }
+  /* 回顾卡：固定在右侧 */
+  .review-card {
+    flex: 1 1 auto;
+    width: 100%;
+    aspect-ratio: auto;
+    min-height: 50px;
+  }
+  /* 倒计时小卡 */
+  .cd-mini {
+    flex: 0 0 88px;
+    width: 88px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 7px;
+    background: #f5e9e3;
+    border: 1px solid #e8d3c9;
+    border-radius: 12px;
+    text-decoration: none;
+  }
+  .cm-label {
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+  .cm-main {
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+  .cm-main i {
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-2);
+    margin-left: 2px;
+  }
+  .cm-title {
+    font-size: 11px;
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 回顾卡里的字也放大一点 */
+  .review-card .rc-label {
+    font-size: 11px;
+  }
+  .review-card .rc-month b {
+    font-size: 26px;
+  }
+  /* 问候区缩小，倒计时靠右 */
+  .hello {
+    align-items: flex-start;
+    gap: 10px;
+    /* 往上收一点 */
+    margin-bottom: 8px;
+  }
+  .hello-left {
+    flex: 1;
+    min-width: 0;
+  }
+  /* 日期药丸不显示 */
+  .today {
+    display: none;
+  }
+  .hi-greet {
+    font-size: 24px;
+    letter-spacing: -0.2px;
+  }
+  .hi {
+    font-size: 15px;
+  }
+  .quote {
+    font-size: 12px;
+  }
+  /* 拆掉中间层，所有卡片按 order 排序 */
+  .grid-main {
+    gap: 12px;
+  }
+  .col-main,
+  .stack {
+    display: contents;
+  }
+  /* 统计与回顾同一行：统计在左，回顾在右 */
+  .stats-row {
+    order: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  .wx {
+    order: 2;
+    /* 收紧与统计的间距 */
+    margin-top: -8px;
+    padding: 10px 12px 8px;
+    /* 去掉白底、边框和阴影 */
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  /* .stack .panel 的 108px 最小高度优先级更高，得压过它 */
+  .stack .wx {
+    min-height: 0;
+  }
+  .pair {
+    flex: 0 0 104px;
+    display: flex;
+  }
+  .panel-sched {
+    order: 4;
+  }
+  .grid-sub {
+    order: 5;
+  }
+  .otd {
+    order: 5;
+  }
+  .panel-recent {
+    order: 6;
+  }
+  .panel-due {
+    order: 7;
+  }
+  /* 计划进度排到今日事件前面 */
+  .grid-sub > :last-child {
+    order: -1;
+  }
+  .wx-row {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .wx-item {
+    gap: 3px;
+    padding: 6px 0 4px;
+  }
+  .wx-ico {
+    width: 18px;
+    height: 18px;
+  }
+  /* 手机上不显示标题、日期和本月统计 */
+  .wx-head {
+    display: none;
+  }
+  .wx-row {
+    margin-top: 0;
+  }
+  .wx .col-count,
+  .wx-foot {
+    display: none;
+  }
+  /* 原来的大倒计时卡在手机上不出现 */
+  .cd {
+    display: none;
+  }
+}
+
+/* ── 手机：四张列表卡高度贴合内容 ── */
+@media (max-width: 640px) {
+  /* 计划进度与今日事件：加一点最小高度 */
+  .grid-sub > .panel {
+    min-height: 128px;
+    padding: 13px 15px;
+  }
+  .panel-recent,
+  .panel-due {
+    min-height: 0;
+    padding: 13px 15px;
+  }
+  .grid-sub > .panel .none,
+  .panel-recent .none,
+  .panel-due .none {
+    margin: 10px 0;
+  }
 }
 </style>

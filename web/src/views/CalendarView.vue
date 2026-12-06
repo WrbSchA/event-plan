@@ -63,7 +63,7 @@
       <!-- 日历网格：7 列，行数动态 -->
       <div
         class="grid"
-        :style="{ gridTemplateRows: `repeat(${rows}, minmax(84px, auto))` }"
+        :style="{ gridTemplateRows: `repeat(${rows}, minmax(92px, auto))` }"
       >
         <div
           v-for="c in cells"
@@ -79,6 +79,11 @@
           </div>
 
           <div class="items">
+            <!-- 手机端用小圆点表示"这天有内容" -->
+            <span class="dots" aria-hidden="true">
+              <i v-for="n in Math.min(dayMarkCount(c.key), 3)" :key="n" class="dot" />
+            </span>
+
             <!-- 重要日子：最多显示两条 -->
             <span
               v-for="m in dayMilestones(c.key).slice(0, 2)"
@@ -250,6 +255,11 @@ const mileByDate = computed(() => {
 
 function dayMilestones(key: string): Occurrence[] {
   return mileByDate.value[key] ?? []
+}
+
+// 手机端圆点数：重要日子 + 有事件算一个
+function dayMarkCount(key: string) {
+  return dayMilestones(key).length + (dayEvents(key).length ? 1 : 0)
 }
 
 // 点格子选中那天
@@ -599,15 +609,17 @@ watch(
   color: rgba(50, 50, 50, 0.25);
 }
 /* 今天的日期圆点 */
+/* 今天：不再套黑圈，只用加粗 + 下划线提示 */
 .cell.today .day {
-  background: var(--ink);
-  color: #fff;
-  border-radius: 50%;
-  width: 20px;
-  height: 20px;
-  line-height: 20px;
-  text-align: center;
-  display: inline-block;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 0;
+  width: auto;
+  height: auto;
+  line-height: inherit;
+  text-align: left;
+  font-weight: 700;
+  /* 只用加粗区分，不加下划线 */
 }
 /* 日期 + 农历一行 */
 .dayline {
@@ -687,5 +699,255 @@ watch(
 }
 .ev-count:hover {
   color: var(--ink);
+}
+
+/* 手机端圆点：桌面不显示 */
+.dots {
+  display: none;
+}
+
+/* ── 手机：7 列塞下，文字换成圆点 ── */
+@media (max-width: 640px) {
+  .grid,
+  .weekdays {
+    min-width: 0;
+  }
+  .cell {
+    padding: 4px;
+  }
+  .day {
+    font-size: 12px;
+  }
+  .lunar {
+    font-size: 10px;
+  }
+  /* 文字条目隐藏，只留圆点 */
+  .items .mile,
+  .items .ev-count {
+    display: none;
+  }
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    margin-top: 5px;
+  }
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+}
+
+/* ── 手机：头部两行，表单换行 ── */
+@media (max-width: 640px) {
+  .head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .head-left {
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .title {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .sub {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .review-link {
+    margin-top: 0;
+    height: 24px;
+    padding: 0 10px;
+    font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .nav {
+    margin-top: 0;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ym {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  /* 重要日子表单换行 */
+  .mile-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+  .mile-date {
+    flex: 1 1 120px;
+    width: auto;
+  }
+  .mile-title {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .mile-yearly {
+    flex: 0 0 auto;
+  }
+}
+
+/* ── 手机：农历完整显示，不截断 ── */
+@media (max-width: 640px) {
+  .cell {
+    padding: 3px;
+  }
+  .dayline {
+    gap: 3px;
+    min-height: 17px;
+    margin-bottom: 2px;
+  }
+  .day {
+    font-size: 11px;
+  }
+  .lunar {
+    font-size: 10px;
+    /* 宁可溢出也不打省略号 */
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* ── 手机：去掉日历外壳，格子内容放大 ── */
+@media (max-width: 640px) {
+  .panel {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .cell {
+    padding: 4px;
+  }
+  .day {
+    font-size: 12px;
+  }
+  .lunar {
+    font-size: 10px;
+  }
+  .items .mile {
+    font-size: 10px;
+    padding: 2px 4px;
+    line-height: 1.3;
+  }
+  .weekdays {
+    margin-bottom: 4px;
+  }
+  .weekdays span {
+    font-size: 11px;
+    padding: 2px 0;
+  }
+}
+
+/* ── 手机：星期表头并进表格，外框加深 ── */
+@media (max-width: 640px) {
+  .weekdays {
+    background: var(--surface);
+    border: 1px solid #c3b3a8;
+    border-bottom: none;
+    border-radius: 10px 10px 0 0;
+    margin-bottom: 0;
+    padding: 3px 0;
+    gap: 0;
+  }
+  .weekdays span {
+    border-right: 1px solid var(--hairline);
+  }
+  .weekdays span:last-child {
+    border-right: none;
+  }
+  .grid {
+    border: 1px solid #c3b3a8;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    background: #c3b3a8;
+  }
+}
+
+/* ── 手机：表头移回表格外，日历保留完整外框 ── */
+@media (max-width: 640px) {
+  .weekdays {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    margin-bottom: 4px;
+    padding: 0;
+    gap: 1px;
+  }
+  .weekdays span {
+    border-right: none;
+    padding: 2px 0;
+  }
+  .grid {
+    border: 1px solid #c3b3a8;
+    border-radius: 10px;
+  }
+}
+
+/* ── 手机：按桌面样式还原（白卡 + 表头在内 + 文字条） ── */
+@media (max-width: 640px) {
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: var(--shadow-card);
+  }
+  .weekdays {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    margin-bottom: 5px;
+    padding: 0;
+    gap: 1px;
+  }
+  .weekdays span {
+    border-right: none;
+    padding: 3px 0;
+  }
+  .grid {
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+  }
+  .cell {
+    padding: 4px;
+  }
+  /* 圆点不显示，恢复文字条 */
+  .dots {
+    display: none;
+  }
+  .items .mile {
+    display: block;
+    height: auto;
+    line-height: 1.25;
+    padding: 1px 3px;
+    font-size: 9px;
+    white-space: normal;
+    word-break: break-all;
+    max-height: 2.4em;
+    overflow: hidden;
+  }
+}
+
+/* ── 手机：格子分割线回到浅色 ── */
+@media (max-width: 640px) {
+  .grid {
+    /* 缝隙色即分割线颜色 */
+    background: var(--hairline);
+    border-color: var(--card-border);
+  }
 }
 </style>

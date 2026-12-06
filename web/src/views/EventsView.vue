@@ -1068,4 +1068,120 @@ onUnmounted(() => clearTimeout(keywordTimer))
     overflow: visible;
   }
 }
+
+/* ── 手机：搜索框与时间药丸缩小 ── */
+@media (max-width: 640px) {
+  .f-keyword {
+    flex: 0 1 168px;
+  }
+  .f-keyword :deep(.el-input__wrapper) {
+    min-height: 30px;
+    padding: 0 10px;
+  }
+  /* 16px 是 iOS 不自动放大的下限 */
+  .f-keyword :deep(.el-input__inner) {
+    font-size: 16px;
+  }
+  .when {
+    font-size: 11px;
+    padding: 1px 7px;
+  }
+}
+
+/* ── 手机：卡片压扁，标签并到标题行 ── */
+@media (max-width: 640px) {
+  .ev {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "top top"
+      "title tag";
+    gap: 2px 8px;
+    padding: 9px 11px 9px 15px;
+  }
+  .ev-top {
+    grid-area: top;
+    margin-bottom: 2px;
+  }
+  .ev-title {
+    grid-area: title;
+    margin: 0;
+    font-size: 14px;
+  }
+  /* 地点不显示 */
+  .ev-loc {
+    display: none;
+  }
+  /* 标签挪到标题右边 */
+  .ev .tag {
+    grid-area: tag;
+    align-self: center;
+  }
+}
+
+/* ── 手机：筛选条压扁，搜索与日期同行 ── */
+@media (max-width: 640px) {
+  .filters {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  /* 搜索框和日期框各占一半，排第一行 */
+  .f-keyword {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .f-keyword :deep(.el-input__wrapper) {
+    min-height: 30px;
+    padding: 0 8px;
+  }
+  .f-date {
+    order: 2;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .f-date :deep(.el-range-editor) {
+    min-height: 30px;
+  }
+  /* 标签胶囊换到第二行 */
+  .chips {
+    order: 3;
+    flex: 0 0 100%;
+    gap: 5px;
+  }
+  .chip {
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+  .clear-btn {
+    order: 4;
+  }
+}
+
+/* ── 手机：详情按屏底固定，两页对齐 ── */
+@media (max-width: 640px) {
+  .page {
+    height: auto;
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .list-col {
+    /* 列表固定 45vh，超出自己滚 */
+    height: 45vh;
+    overflow-y: auto;
+    padding-right: 0;
+  }
+  .detail-col {
+    /* 详情不内部滚动，随页面整体下滑 */
+    overflow: visible;
+    padding-right: 0;
+  }
+  /* 计划卡压扁 */
+  .p-card {
+    padding: 9px 11px 9px 15px;
+  }
+}
 </style>

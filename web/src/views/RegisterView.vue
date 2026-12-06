@@ -71,7 +71,13 @@
             </el-input>
           </el-form-item>
           <el-form-item label="邮箱">
-            <el-input v-model="form.email" placeholder="请输入邮箱">
+            <el-input
+              v-model="form.email"
+              type="email"
+              inputmode="email"
+              autocomplete="username"
+              placeholder="请输入邮箱"
+            >
               <template #suffix>
                 <span
                   v-if="form.email"
@@ -88,6 +94,7 @@
               v-model="form.password"
               type="password"
               show-password
+              autocomplete="new-password"
               placeholder="至少8位"
               @keyup.enter="onSubmit"
             >
@@ -350,5 +357,49 @@ async function onSubmit(){
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* ── 手机：隐藏欢迎区，表单铺满 ── */
+@media (max-width: 640px) {
+  .auth-wrap {
+    /* dvh 跟可视区走，地址栏伸缩不跳 */
+    min-height: 100dvh;
+    padding: 16px;
+  }
+  .table {
+    width: 100%;
+    min-height: 0;
+  }
+  .auth-wel {
+    display: none;
+  }
+  .auth-card {
+    width: 100%;
+    padding: 26px 20px 22px;
+  }
+  .auth-card h1 {
+    font-size: 20px;
+    margin-bottom: 16px;
+  }
+  /* 16px 防 iOS 聚焦放大，44px 好点 */
+  .auth-card :deep(.el-input__wrapper) {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .auth-card :deep(.el-input__inner) {
+    font-size: 16px;
+  }
+  .auth-card :deep(.el-button) {
+    height: 48px;
+    font-size: 15px;
+  }
+  /* 字段多，表单间距收一点 */
+  .auth-card :deep(.el-form-item) {
+    margin-bottom: 16px;
+  }
+  /* 装饰星少画几个 */
+  .stars .star-outline:nth-of-type(n + 4) {
+    display: none;
+  }
 }
 </style>

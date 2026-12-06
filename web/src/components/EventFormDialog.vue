@@ -5,6 +5,7 @@
     v-model="visible"
     :title="isEdit ? '编辑事件' : '新建事件'"
     width="560px"
+    class="event-dialog"
     :close-on-click-modal="false"
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
@@ -522,5 +523,19 @@ async function onSubmit() {
   font-family: ui-monospace, Consolas, 'Courier New', monospace;
   font-size: 11px;
   letter-spacing: -0.2px;
+}
+</style>
+
+<!-- 弹窗挂在 body 上，只能用全局样式收窄 -->
+<style>
+@media (max-width: 640px) {
+  .el-dialog.event-dialog {
+    width: calc(100vw - 32px);
+    margin: 12vh auto 24px;
+    border-radius: 16px;
+  }
+  .el-dialog.event-dialog .el-dialog__body {
+    padding: 8px 18px 18px;
+  }
 }
 </style>
