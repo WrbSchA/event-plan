@@ -63,5 +63,44 @@ router.beforeEach(async (to) => {
     return { name: 'home' }
   }
 })
+// 部署后，旧页面里引用的 chunk 文件名会被新构建替换掉。
+// 这时点「计划」「事件」「日历」这类懒加载页面，请求的是旧文件名，
+// 服务器返回 404，路由切换失败——表现就是「点了没反应」。
+// 这里捕获它并重新加载，拿最新的 index.html 和新的 chunk。
+const RELOAD_KEY = 'chunk-reload-at'
+
+function reloadForNewBuild(target?: string) {
+  const now = Date.now()
+  let last = 0
+  try {
+    last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0)
+  } catch {
+    last = 0
+  }
+  // 60 秒内只重载一次，避免服务端真的挂了的时候无限刷新
+  if (last && now - last < 60_000) return
+  try {
+    sessionStorage.setItem(RELOAD_KEY, String(now))
+  } catch {
+    // 隐私模式下写不进去，最多多刷一次，不影响结果
+  }
+  if (target) window.location.assign(target)
+  else window.location.reload()
+}
+
+// Vite 在预加载资源失败时会派发这个事件
+window.addEventListener('vite:preloadError', () => {
+  reloadForNewBuild()
+})
+
+// 路由懒加载失败走这里
+router.onError((error, to) => {
+  const msg = error instanceof Error ? error.message : String(error)
+  const isChunkFailure =
+    /dynamically imported module/i.test(msg) ||
+    /Importing a module script failed/i.test(msg)
+  if (isChunkFailure) reloadForNewBuild(to?.fullPath)
+})
+
 // 导出路由
 export default router
