@@ -118,9 +118,10 @@ if (hasWeb) {
       res.status(404).type('text/plain').send('Not Found')
       return
     }
-    // 前端路由一律返回入口页，并明确不缓存
+    // 前端路由一律返回入口页，并明确不缓存。
+    // 注意：sendFile 没有 setHeaders 选项（那是 express.static 的），只能传 headers
     res.sendFile(path.join(WEB_DIST, 'index.html'), {
-      setHeaders: (r) => r.setHeader('Cache-Control', 'no-cache, must-revalidate'),
+      headers: { 'Cache-Control': 'no-cache, must-revalidate' },
     })
   })
 } else {
