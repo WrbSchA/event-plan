@@ -5,7 +5,6 @@ set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/event-plan}"
 APP_NAME="${APP_NAME:-event-plan}"
-PORT="${PORT:-3000}"
 
 cd "$APP_DIR"
 
@@ -29,21 +28,39 @@ if ! pm2 describe "$APP_NAME" >/dev/null 2>&1; then
 fi
 pm2 restart "$APP_NAME" --update-env
 
-echo "▶ 5/5 自检"
-ok=0
-for i in $(seq 1 8); do
-  if out=$(curl -fsS "http://127.0.0.1:${PORT}/api/health" 2>/dev/null); then
-    echo "  $out"
-    ok=1
-    break
-  fi
-  echo "  等待服务就绪…（${i}/8）"
-  sleep 1
+# 端口以 server/.env 为准：线上实际跑在 8080，写死 3000 会误判成「服务没起来」
+if [ -z "${PORT:-}" ] && [ -f server/.env ]; then
+  PORT="$(grep -E '^[[:space:]]*PORT[[:space:]]*=' server/.env | tail -1 | cut -d= -f2 | tr -d ' \r\n' || true)"
+fi
+PORT="${PORT:-3000}"
+
+echo "▶ 5/5 自检（端口 ${PORT}）"
+state=""
+for i in $(seq 1 10); do
+  # 不用 -f：数据库不通时接口返回 503，那也是「进程活着」的证据
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${PORT}/api/health" || true)"
+  case "$code" in
+    200) state="ok"; break ;;
+    503) state="db-down"; break ;;
+    *) echo "  等待服务就绪…（${i}/10，当前：${code:-无响应}）"; sleep 1 ;;
+  esac
 done
 
-if [ "$ok" -ne 1 ]; then
-  echo "❌ 服务没有在 8 秒内就绪，查日志：pm2 logs $APP_NAME --lines 50"
-  exit 1
-fi
-
-echo "✅ 部署完成 $(cat server/.version)  $(date '+%F %T')"
+case "$state" in
+  ok)
+    curl -s "http://127.0.0.1:${PORT}/api/health"; echo
+    echo "✅ 部署完成 $(cat server/.version)  $(date '+%F %T')"
+    ;;
+  db-down)
+    curl -s "http://127.0.0.1:${PORT}/api/health"; echo
+    echo "⚠ 服务已在 ${PORT} 监听，但数据库不通"
+    echo "  检查 server/.env 的 DATABASE_URL，以及 MySQL 状态：systemctl status mysql"
+    exit 1
+    ;;
+  *)
+    echo "❌ ${PORT} 端口 10 秒内无响应"
+    echo "  查日志：pm2 logs $APP_NAME --lines 50"
+    echo "  若端口不是 ${PORT}，在 server/.env 里补一行 PORT=实际端口"
+    exit 1
+    ;;
+esac
