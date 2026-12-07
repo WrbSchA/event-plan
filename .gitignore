@@ -12,3 +12,6 @@ plan.json
 
 # 部署时写入的当前提交号，每次部署都会变
 server/.version
+
+# 部署脚本留的上一版前端产物，用于秒级回滚
+web/dist.bak

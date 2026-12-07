@@ -6,6 +6,8 @@ import express from 'express'
 import 'dotenv/config'
 // 解析请求头里的 Cookie
 import cookieParser from 'cookie-parser'
+// 响应压缩：JS/CSS 这类文本压缩率通常在 70% 以上
+import compression from 'compression'
 import authRoutes from './routes/auth'
 import eventRoutes from './routes/events'
 import planRoutes from './routes/plans'
@@ -33,6 +35,10 @@ const app = express()
 // 解析 JSON 请求体与 Cookie
 app.use(express.json())
 app.use(cookieParser())
+
+// 压缩响应：放在静态资源之前，js/css/html/json 都会走 gzip
+// 1KB 以下不压缩，不值得；图片、woff 这类本身已压缩的格式会自动跳过
+app.use(compression({ threshold: 1024 }))
 
 // 健康检查：区分「进程活着」和「数据库通了」，运维和部署脚本都靠它判断
 app.get('/api/health', async (_req, res) => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一条命令完成部署：拉代码 → 构建前后端 → 记录版本 → 重启 → 自检
+# 一条命令完成部署：拉代码 → 装依赖 → 构建前后端 → 记录版本 → 重启 → 自检
 # 任何一步失败都会立刻停下，不会出现「构建失败但服务被重启了」的假成功
 set -euo pipefail
 
@@ -8,16 +8,24 @@ APP_NAME="${APP_NAME:-event-plan}"
 
 cd "$APP_DIR"
 
-echo "▶ 1/5 拉取代码"
+echo "▶ 1/6 拉取代码"
 git pull --ff-only
 
-echo "▶ 2/5 构建前端"
+echo "▶ 2/6 安装依赖"
+# package.json 没变化时这一步几秒内结束；有变化才会真正下载
+(cd server && npm i --no-audit --no-fund)
+(cd web && npm i --no-audit --no-fund)
+
+echo "▶ 3/6 构建前端（先备份上一版，出问题可秒回滚）"
+# 留下上一版产物：新版本若白屏/样式崩，把 dist.bak 换回来重启即可
+rm -rf web/dist.bak
+if [ -d web/dist ]; then cp -r web/dist web/dist.bak; fi
 (cd web && npm run build-only)
 
-echo "▶ 3/5 构建后端"
+echo "▶ 4/6 构建后端"
 (cd server && npm run build)
 
-echo "▶ 4/5 记录版本并重启"
+echo "▶ 5/6 记录版本并重启"
 git rev-parse --short HEAD > server/.version
 
 # 首次部署时 pm2 里还没有这个进程，给个明确提示而不是让它报一堆错
@@ -34,7 +42,7 @@ if [ -z "${PORT:-}" ] && [ -f server/.env ]; then
 fi
 PORT="${PORT:-3000}"
 
-echo "▶ 5/5 自检（端口 ${PORT}）"
+echo "▶ 6/6 自检（端口 ${PORT}）"
 state=""
 for i in $(seq 1 10); do
   # 不用 -f：数据库不通时接口返回 503，那也是「进程活着」的证据
