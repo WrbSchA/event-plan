@@ -538,3 +538,65 @@ async function onDelete() {
   color: var(--ink-3);
 }
 </style>
+
+<!-- 弹窗挂在 body 上，scoped 选不到，只能用全局样式做手机适配 -->
+<style>
+@media (max-width: 640px) {
+  .el-dialog.dp-dialog {
+    /* 桌面是 700px，手机上必然横向溢出 */
+    width: calc(100vw - 20px);
+    margin: 5vh auto 12px;
+    border-radius: 16px;
+  }
+  .el-dialog.dp-dialog .el-dialog__header {
+    padding: 16px 14px 8px;
+  }
+  .el-dialog.dp-dialog .el-dialog__body {
+    padding: 4px 12px 12px;
+    /* 行多了在弹窗内滚动，不把整页撑长 */
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .el-dialog.dp-dialog .el-dialog__footer {
+    padding: 8px 14px 14px;
+  }
+
+  /* 一行放不下「开始 - 结束 + 内容」，先允许换行 */
+  .el-dialog.dp-dialog .rows .row,
+  .el-dialog.dp-dialog .rows .row-demo {
+    flex-wrap: wrap;
+    padding: 6px 0;
+    row-gap: 4px;
+  }
+
+  /* 时间下拉缩窄，让「开始 - 结束」能完整占住第一行 */
+  .el-dialog.dp-dialog .rows .row .t,
+  .el-dialog.dp-dialog .rows .row-demo .demo-t {
+    width: 88px;
+  }
+
+  /* 内容输入框换到第二行、占满整行——这是解决右侧被裁的关键 */
+  .el-dialog.dp-dialog .rows .row .c,
+  .el-dialog.dp-dialog .rows .row-demo .demo-c {
+    flex: 1 0 100%;
+    order: 10;
+  }
+
+  /* 每行之间加一条浅虚线，换行后几条记录不会糊在一起 */
+  .el-dialog.dp-dialog .rows .row {
+    border-bottom: 1px dashed var(--hairline);
+  }
+  .el-dialog.dp-dialog .rows .row:last-child {
+    border-bottom: none;
+  }
+  .el-dialog.dp-dialog .rows .row .idx {
+    width: 14px;
+  }
+
+  /* 底部工具行允许折行，别挤出屏幕 */
+  .el-dialog.dp-dialog .tools {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+}
+</style>

@@ -5,6 +5,7 @@
     v-model="visible"
     :title="props.plan ? '编辑计划' : '新建计划'"
     width="560px"
+    class="plan-dialog"
     :close-on-click-modal="false"
   >
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top"> 
@@ -253,5 +254,54 @@ async function onSubmit() {
   font-size: 12px;
   color: #999;
   text-align: right;
+}
+</style>
+
+<!-- 弹窗挂在 body 上，scoped 选不到，只能用全局样式做手机适配 -->
+<style>
+@media (max-width: 640px) {
+  .el-dialog.plan-dialog {
+    /* 固定 560px 在手机上会横向溢出，这正是截图里右侧被裁掉的原因 */
+    width: calc(100vw - 24px);
+    margin: 6vh auto 16px;
+    border-radius: 16px;
+  }
+  .el-dialog.plan-dialog .el-dialog__header {
+    padding: 16px 18px 8px;
+  }
+  .el-dialog.plan-dialog .el-dialog__body {
+    padding: 4px 18px 12px;
+    /* 步骤多的时候在弹窗内滚动，不把整页撑长 */
+    max-height: 66vh;
+    overflow-y: auto;
+  }
+  /* 底部两个按钮各占一半，手指更好点 */
+  .el-dialog.plan-dialog .el-dialog__footer {
+    display: flex;
+    gap: 10px;
+    padding: 10px 18px 16px;
+  }
+  .el-dialog.plan-dialog .el-dialog__footer .el-button {
+    flex: 1;
+    margin-left: 0;
+  }
+  /* 日期两列：必须允许压缩，否则选择器的最小宽度会撑破容器 */
+  .el-dialog.plan-dialog .date-row {
+    gap: 10px;
+  }
+  .el-dialog.plan-dialog .date-item {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .el-dialog.plan-dialog .date-item .el-date-editor {
+    width: 100%;
+  }
+  /* 步骤行：序号 + 输入 + 删除，压紧间距 */
+  .el-dialog.plan-dialog .step-row {
+    gap: 6px;
+  }
+  .el-dialog.plan-dialog .step-row .el-input {
+    min-width: 0;
+  }
 }
 </style>
