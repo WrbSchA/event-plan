@@ -9,3 +9,6 @@ cookie.txt
 body.json
 event.json
 plan.json
+
+# 部署时写入的当前提交号，每次部署都会变
+server/.version
